@@ -6,7 +6,6 @@ import { PageBackground } from './PageBackground';
 import { DraftLayer, SelectionOverlay } from './Overlay';
 import { TOOLS, handTool } from '../tools';
 import type { ToolContext, ToolHandler } from '../tools/types';
-import { createTextAt } from '../tools/text';
 import { finishActiveBezier } from '../tools/bezier';
 import { aabb } from '../model/geometry';
 import type { Point } from '../model/types';
@@ -299,14 +298,6 @@ export function Board() {
     } else if (el?.type === 'embed') {
       s.setSelection([el.id]);
       s.setInteracting(el.id);
-    } else if (!el) {
-      if (s.tool === 'select' || s.tool === 'text') {
-        const p = ctx.toPage(e);
-        const docBefore = s.doc;
-        const t = createTextAt({ x: p.x, y: p.y - s.toolStyles.text.fontSize * 0.8 });
-        s.addElements([t], { history: false });
-        s.beginEdit(t.id, docBefore);
-      }
     }
   };
 

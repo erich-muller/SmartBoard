@@ -86,6 +86,7 @@ export const BASE_STYLE: Style = {
 
 export const DEFAULT_TOOL_STYLES: Record<ToolId, Style> = {
   select: { ...BASE_STYLE },
+  lasso: { ...BASE_STYLE },
   hand: { ...BASE_STYLE },
   pen: { ...BASE_STYLE, strokeWidth: 4 },
   highlighter: { ...BASE_STYLE, stroke: '#fde047', strokeWidth: 22, opacity: 0.45 },

@@ -97,38 +97,22 @@ export function recognizeShape(rawPoints: number[][]): RecognizedShape | null {
     const cx = minX + w / 2;
     const cy = minY + h / 2;
 
-    // 2. Circle / Ellipse Check
-    // Calculate variance of radial distances
-    const rx = Math.max(1, w / 2);
-    const ry = Math.max(1, h / 2);
-    let devSum = 0;
-    for (const p of pts) {
-      const normD = Math.hypot((p.x - cx) / rx, (p.y - cy) / ry);
-      devSum += Math.abs(normD - 1);
+    // Shoelace area calculation
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % n];
+      area += p1.x * p2.y - p2.x * p1.y;
     }
-    const avgDev = devSum / pts.length;
+    area = Math.abs(area) / 2;
+    const circularity = totalLength > 0 ? (4 * Math.PI * area) / (totalLength * totalLength) : 0;
 
-    if (avgDev < 0.16) {
-      const isCircle = Math.abs(w - h) / maxDim < 0.25;
-      const size = isCircle ? maxDim : Math.max(w, h);
-      return {
-        kind: 'shape',
-        shapeKind: 'ellipse',
-        x: isCircle ? cx - size / 2 : minX,
-        y: isCircle ? cy - size / 2 : minY,
-        w: isCircle ? size : w,
-        h: isCircle ? size : h,
-        rotation: 0,
-      };
-    }
-
-    // 3. Polygon simplification via RDP
-    const simplified = rdp(pts, maxDim * 0.08);
-    // Number of corners (last point might match first)
+    // Polygon simplification via RDP
+    const simplified = rdp(pts, maxDim * 0.075);
     const corners = simplified.length - 1;
 
-    if (corners === 3) {
-      // Triangle
+    // 1. Triangle check (3 corners)
+    if (corners === 3 && circularity < 0.72) {
       return {
         kind: 'shape',
         shapeKind: 'triangle',
@@ -140,9 +124,9 @@ export function recognizeShape(rawPoints: number[][]): RecognizedShape | null {
       };
     }
 
-    if (corners === 4) {
-      // Rectangle / Square
-      const isSquare = Math.abs(w - h) / maxDim < 0.2;
+    // 2. Rectangle / Square check (4 corners or square-like circularity)
+    if (corners === 4 && circularity < 0.85) {
+      const isSquare = Math.abs(w - h) / maxDim < 0.22;
       const size = isSquare ? maxDim : Math.max(w, h);
       return {
         kind: 'shape',
@@ -155,8 +139,8 @@ export function recognizeShape(rawPoints: number[][]): RecognizedShape | null {
       };
     }
 
-    if (corners >= 5 && corners <= 8) {
-      // Regular Polygon (Pentagon, Hexagon, Octagon...)
+    // 3. Regular Polygon (Pentagon, Hexagon, Octagon... 5 to 8 corners)
+    if (corners >= 5 && corners <= 8 && circularity < 0.88) {
       const normPoints: Point[] = simplified.slice(0, corners).map((p) => ({
         x: +(p.x - minX).toFixed(2),
         y: +(p.y - minY).toFixed(2),
@@ -169,6 +153,30 @@ export function recognizeShape(rawPoints: number[][]): RecognizedShape | null {
         y: minY,
         w,
         h,
+        rotation: 0,
+      };
+    }
+
+    // 4. Circle / Ellipse check (requires high circularity and low radial variance)
+    const rx = Math.max(1, w / 2);
+    const ry = Math.max(1, h / 2);
+    let devSum = 0;
+    for (const p of pts) {
+      const normD = Math.hypot((p.x - cx) / rx, (p.y - cy) / ry);
+      devSum += Math.abs(normD - 1);
+    }
+    const avgDev = devSum / pts.length;
+
+    if (circularity > 0.78 && avgDev < 0.13) {
+      const isCircle = Math.abs(w - h) / maxDim < 0.25;
+      const size = isCircle ? maxDim : Math.max(w, h);
+      return {
+        kind: 'shape',
+        shapeKind: 'ellipse',
+        x: isCircle ? cx - size / 2 : minX,
+        y: isCircle ? cy - size / 2 : minY,
+        w: isCircle ? size : w,
+        h: isCircle ? size : h,
         rotation: 0,
       };
     }

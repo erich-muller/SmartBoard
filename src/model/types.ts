@@ -142,6 +142,7 @@ export interface BoardDocument {
 
 export type ToolId =
   | 'select'
+  | 'lasso'
   | 'hand'
   | 'pen'
   | 'highlighter'
@@ -151,6 +152,8 @@ export type ToolId =
   | 'polygon'
   | 'solid'
   | 'text';
+
+export type Discipline = 'math' | 'physics' | 'chemistry' | 'general';
 
 export interface Point {
   x: number;

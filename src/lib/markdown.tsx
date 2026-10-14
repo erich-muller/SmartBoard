@@ -59,12 +59,62 @@ const rehypePlugins = [
   [rehypeHighlight, { detect: true, ignoreMissing: true }],
 ] as never;
 
-export const MarkdownView = memo(function MarkdownView({ text }: { text: string }) {
+import { Component, type ErrorInfo } from 'react';
+
+class MarkdownErrorBoundary extends Component<{ children: React.ReactNode; rawText: string }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _errorInfo: ErrorInfo) {
+    // Graceful error recovery during live typing
+  }
+
+  componentDidUpdate(prevProps: { rawText: string }) {
+    if (prevProps.rawText !== this.props.rawText && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="md md-raw-fallback" style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', opacity: 0.8 }}>
+          {this.props.rawText}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export function prepareLiveMarkdown(raw: string): string {
+  let s = raw;
+  // If unmatched $$, close it for preview
+  const doubleCount = (s.match(/\$\$/g) || []).length;
+  if (doubleCount % 2 === 1) {
+    s += '\n$$';
+  } else {
+    // If unmatched single $, close it for preview
+    const singleMatches = s.match(/(^|[^\\])\$/g) || [];
+    if (singleMatches.length % 2 === 1) {
+      s += '$';
+    }
+  }
+  return s;
+}
+
+export const MarkdownView = memo(function MarkdownView({ text, live = false }: { text: string; live?: boolean }) {
+  const renderedText = live ? prepareLiveMarkdown(text) : text;
   return (
     <div className="md">
-      <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
-        {text}
-      </Markdown>
+      <MarkdownErrorBoundary rawText={renderedText}>
+        <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
+          {renderedText}
+        </Markdown>
+      </MarkdownErrorBoundary>
     </div>
   );
 });

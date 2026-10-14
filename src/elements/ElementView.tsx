@@ -8,6 +8,7 @@ import { MarkdownView } from '../lib/markdown';
 import { bezierNodesToPath, polygonPointsToPath } from '../lib/curves';
 import { computeSolidPaths } from '../lib/solids3d';
 import { useBoard } from '../store/board';
+import { TextLiveEditor } from './TextLiveEditor';
 
 export function dashArray(style: Style): string | undefined {
   const sw = Math.max(1, style.strokeWidth);
@@ -152,22 +153,7 @@ export function TextView({ el, editing }: { el: TextElement; editing: boolean })
   return (
     <div ref={boxRef} className={`text-box${editing ? ' is-editing' : ''}`} style={boxStyle}>
       {editing ? (
-        <textarea
-          ref={areaRef}
-          className="text-editor"
-          value={el.text}
-          spellCheck
-          placeholder="Digite aqui… (Markdown)"
-          onChange={(e) => useBoard.getState().updateElements([el.id], { text: e.target.value })}
-          onBlur={() => useBoard.getState().endEdit()}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
-              e.preventDefault();
-              useBoard.getState().endEdit();
-            }
-          }}
-        />
+        <TextLiveEditor el={el} onFinish={() => useBoard.getState().endEdit()} />
       ) : el.text.trim() ? (
         <MarkdownView text={el.text} />
       ) : (

@@ -202,7 +202,7 @@ export function PropertiesBar() {
         {isPolygon && (
           <div className="prop-group">
             <span className="prop-label">Lados</span>
-            <div className="sides-stepper">
+            <div className="sides-stepper" title="Número de lados do polígono">
               <button
                 type="button"
                 className="step-btn"
@@ -222,18 +222,6 @@ export function PropertiesBar() {
               >
                 +
               </button>
-            </div>
-            <div className="font-size-pills">
-              {[3, 4, 5, 6, 8].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={`size-btn ${currentSides === s ? 'active' : ''}`}
-                  onClick={() => handlePolygonSides(s)}
-                >
-                  {s}
-                </button>
-              ))}
             </div>
           </div>
         )}

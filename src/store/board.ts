@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  BezierNode, BoardDocument, BoardElement, Page, Point, ShapeKind, SolidKind, Style, ToolId,
+  BezierNode, BoardDocument, BoardElement, Discipline, Page, Point, ShapeKind, SolidKind, Style, ToolId,
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
@@ -13,6 +13,7 @@ export type DialogId = 'page' | 'embed' | null;
 export type Draft =
   | { kind: 'stroke'; points: number[][]; style: Style; thinning: number; simulatePressure: boolean }
   | { kind: 'marquee'; x: number; y: number; w: number; h: number }
+  | { kind: 'lasso'; points: Point[] }
   | { kind: 'eraser'; x: number; y: number; r: number }
   | { kind: 'rotation'; x: number; y: number; angle: number }
   | { kind: 'bezier'; nodes: BezierNode[]; current: Point; style: Style; closed: boolean }
@@ -23,6 +24,7 @@ type ElementPatch = Partial<BoardElement> | ((el: BoardElement) => Partial<Board
 export interface BoardState {
   doc: BoardDocument;
   pageId: string;
+  discipline: Discipline;
   tool: ToolId;
   shapeKind: ShapeKind;
   polygonSides: number;
@@ -40,6 +42,7 @@ export interface BoardState {
   clipboard: BoardElement[];
   dialog: DialogId;
 
+  setDiscipline: (discipline: Discipline) => void;
   setTool: (tool: ToolId) => void;
   setShapeKind: (kind: ShapeKind) => void;
   setPolygonSides: (sides: number) => void;
@@ -97,6 +100,7 @@ let editSession: { id: string; docBefore: BoardDocument; original: string } | nu
 export const useBoard = create<BoardState>()((set, get) => ({
   doc: initialDoc,
   pageId: initialDoc.pages[0].id,
+  discipline: 'math',
   tool: 'pen',
   shapeKind: 'rect',
   polygonSides: 5,
@@ -114,6 +118,7 @@ export const useBoard = create<BoardState>()((set, get) => ({
   clipboard: [],
   dialog: null,
 
+  setDiscipline: (discipline) => set({ discipline }),
   setTool: (tool) => {
     get().endEdit();
     if (get().tool === 'bezier' && tool !== 'bezier') {
@@ -121,7 +126,7 @@ export const useBoard = create<BoardState>()((set, get) => ({
     }
     set({
       tool,
-      selectedIds: tool === 'select' || tool === 'text' ? get().selectedIds : [],
+      selectedIds: tool === 'select' || tool === 'lasso' || tool === 'text' ? get().selectedIds : [],
       interactingId: null,
       vertexEditId: null,
     });

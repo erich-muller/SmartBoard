@@ -286,6 +286,25 @@ export function DraftLayer() {
     case 'marquee':
       return <div className="marquee" style={boxStyle(draft)} />;
 
+    case 'lasso': {
+      if (draft.points.length < 2) return null;
+      const pts = draft.points;
+      const d = `M ${pts[0].x} ${pts[0].y} ` + pts.slice(1).map((p) => `L ${p.x} ${p.y}`).join(' ') + ' Z';
+      return (
+        <svg className="draft-svg" overflow="visible" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          <path
+            d={d}
+            fill="rgba(99, 102, 241, 0.12)"
+            stroke="#6366f1"
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    }
+
     case 'eraser':
       return (
         <div

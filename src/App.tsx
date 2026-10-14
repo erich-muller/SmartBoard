@@ -5,6 +5,7 @@ import { Board } from './canvas/Board';
 import { Header } from './components/Header';
 import { Toolbar } from './components/Toolbar';
 import { PropertiesBar } from './components/PropertiesBar';
+import { PersonaSwitcher } from './components/PersonaSwitcher';
 import { PageModal } from './components/PageModal';
 import { EmbedModal } from './components/EmbedModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
@@ -127,6 +128,9 @@ export function App() {
           case 'v':
             setTool('select');
             break;
+          case 'l':
+            setTool('lasso');
+            break;
           case 'p':
             setTool('pen');
             break;
@@ -193,6 +197,7 @@ export function App() {
       <Header onOpenShortcuts={() => setShowShortcuts(true)} />
       <main className="board-main" style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         <Board />
+        <PersonaSwitcher />
         <PropertiesBar />
         <Toolbar />
       </main>

@@ -1,6 +1,7 @@
 import type { ToolId } from '../model/types';
 import type { ToolHandler } from './types';
 import { selectTool } from './select';
+import { lassoTool } from './lasso';
 import { handTool } from './hand';
 import { createPenTool } from './pen';
 import { eraserTool } from './eraser';
@@ -12,6 +13,7 @@ import { solidTool } from './solid';
 
 export const TOOLS: Record<ToolId, ToolHandler> = {
   select: selectTool,
+  lasso: lassoTool,
   hand: handTool,
   pen: createPenTool('pen'),
   highlighter: createPenTool('highlighter'),

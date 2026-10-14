@@ -2,7 +2,8 @@ import { useBoard, selectPage } from '../store/board';
 import {
   aabb, boxesIntersect, center, normalizeAngle, pointInElement, rotatePoint, snapAngle, snapBox, unionBoxes,
 } from '../model/geometry';
-import type { BoardElement, Box, Point, TextElement } from '../model/types';
+import type { BezierElement, BoardElement, Box, Point, PolygonElement, TextElement } from '../model/types';
+import { uid } from '../model/defaults';
 import { ELEMENT_DEFS } from '../elements/registry';
 import type { ToolContext, ToolHandler } from './types';
 
@@ -16,7 +17,7 @@ const SNAP_PX = 7;
 const MIN_SIZE = 6;
 
 type Gesture =
-  | { kind: 'move'; start: Point; originals: Map<string, BoardElement>; box: Box; targets: Box[]; moved: boolean }
+  | { kind: 'move'; start: Point; originals: Map<string, BoardElement>; box: Box; targets: Box[]; moved: boolean; duplicated?: boolean }
   | { kind: 'resize'; handle: Exclude<HandleId, 'rot'>; originals: Map<string, BoardElement>; box: Box; single: BoardElement | null; changed: boolean }
   | { kind: 'rotate'; c: Point; startAngle: number; originals: Map<string, BoardElement>; single: BoardElement | null; changed: boolean }
   | { kind: 'marquee'; start: Point; base: string[] };
@@ -74,7 +75,7 @@ function startMove(p: Point) {
 
 /* --------------------------------- Resize ---------------------------------- */
 
-function resizeSingle(el: BoardElement, handle: Exclude<HandleId, 'rot'>, p: Point, e: PointerEvent): Partial<BoardElement> {
+function resizeSingle(el: BoardElement, handle: Exclude<HandleId, 'rot'>, p: Point, e: PointerEvent): any {
   const [hx, hy] = HANDLE_DIRS[handle];
   const c = center(el);
   const local = rotatePoint(p, c, -el.rotation);
@@ -98,7 +99,7 @@ function resizeSingle(el: BoardElement, handle: Exclude<HandleId, 'rot'>, p: Poi
   const ncx = ax + (hx * w) / 2;
   const ncy = ay + (hy * h) / 2;
   const nc = rotatePoint({ x: c.x + ncx, y: c.y + ncy }, c, el.rotation);
-  const patch: Partial<BoardElement> = { x: nc.x - w / 2, y: nc.y - h / 2, w, h };
+  const patch: any = { x: nc.x - w / 2, y: nc.y - h / 2, w, h };
 
   if (el.type === 'text') {
     const t = el as TextElement;
@@ -106,6 +107,24 @@ function resizeSingle(el: BoardElement, handle: Exclude<HandleId, 'rot'>, p: Poi
       const s = w / el.w;
       patch.style = { ...t.style, fontSize: Math.max(6, +(t.style.fontSize * s).toFixed(1)) };
     }
+  } else if (el.type === 'bezier') {
+    const bez = el as BezierElement;
+    const sx = el.w > 0 ? w / el.w : 1;
+    const sy = el.h > 0 ? h / el.h : 1;
+    patch.nodes = bez.nodes.map((n) => ({
+      x: +(n.x * sx).toFixed(2),
+      y: +(n.y * sy).toFixed(2),
+      cpIn: n.cpIn ? { x: +(n.cpIn.x * sx).toFixed(2), y: +(n.cpIn.y * sy).toFixed(2) } : undefined,
+      cpOut: n.cpOut ? { x: +(n.cpOut.x * sx).toFixed(2), y: +(n.cpOut.y * sy).toFixed(2) } : undefined,
+    }));
+  } else if (el.type === 'polygon') {
+    const poly = el as PolygonElement;
+    const sx = el.w > 0 ? w / el.w : 1;
+    const sy = el.h > 0 ? h / el.h : 1;
+    patch.points = poly.points.map((pt) => ({
+      x: +(pt.x * sx).toFixed(2),
+      y: +(pt.y * sy).toFixed(2),
+    }));
   }
   return patch;
 }
@@ -135,7 +154,23 @@ function resizeGroup(gest: Extract<Gesture, { kind: 'resize' }>, p: Point, e: Po
     }
     const w = Math.max(2, o.w * sx);
     const h = Math.max(2, o.h * sy);
-    return { x: nc.x - w / 2, y: nc.y - h / 2, w, h };
+    const patch: any = { x: nc.x - w / 2, y: nc.y - h / 2, w, h };
+    if (o.type === 'bezier') {
+      const bez = o as BezierElement;
+      patch.nodes = bez.nodes.map((n) => ({
+        x: +(n.x * sx).toFixed(2),
+        y: +(n.y * sy).toFixed(2),
+        cpIn: n.cpIn ? { x: +(n.cpIn.x * sx).toFixed(2), y: +(n.cpIn.y * sy).toFixed(2) } : undefined,
+        cpOut: n.cpOut ? { x: +(n.cpOut.x * sx).toFixed(2), y: +(n.cpOut.y * sy).toFixed(2) } : undefined,
+      }));
+    } else if (o.type === 'polygon') {
+      const poly = o as PolygonElement;
+      patch.points = poly.points.map((pt) => ({
+        x: +(pt.x * sx).toFixed(2),
+        y: +(pt.y * sy).toFixed(2),
+      }));
+    }
+    return patch;
   });
 }
 
@@ -193,6 +228,20 @@ export const selectTool: ToolHandler = {
       let dx = p.x - g.start.x;
       let dy = p.y - g.start.y;
       if (!g.moved && Math.hypot(dx, dy) < 3 / zoom) return;
+
+      if (!g.duplicated && e.altKey) {
+        g.duplicated = true;
+        const originalEls = [...g.originals.values()];
+        const clones: BoardElement[] = originalEls.map((orig) => {
+          const clone = structuredClone(orig);
+          clone.id = uid();
+          return clone;
+        });
+        s.addElements(clones, { select: true, history: true });
+        g.originals = new Map(clones.map((c) => [c.id, c]));
+        g.moved = true;
+      }
+
       if (e.shiftKey) {
         if (Math.abs(dx) > Math.abs(dy)) dy = 0;
         else dx = 0;
@@ -232,14 +281,15 @@ export const selectTool: ToolHandler = {
       let delta = ((angle - g.startAngle) * 180) / Math.PI;
       const originals = g.originals;
       const c = g.c;
+      const shouldSnap = e.shiftKey || e.ctrlKey;
       if (g.single) {
         let rot = g.single.rotation + delta;
-        if (!e.altKey) rot = snapAngle(rot, 15);
+        if (shouldSnap) rot = snapAngle(rot, 15);
         rot = normalizeAngle(rot);
         s.updateElements([g.single.id], { rotation: rot });
         s.setDraft({ kind: 'rotation', x: p.x, y: p.y, angle: rot });
       } else {
-        if (!e.altKey) delta = snapAngle(delta, 15);
+        if (shouldSnap) delta = snapAngle(delta, 15);
         s.updateElements([...originals.keys()], (cur) => {
           const o = originals.get(cur.id)!;
           const nc = rotatePoint(center(o), c, delta);

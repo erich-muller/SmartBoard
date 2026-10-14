@@ -22,6 +22,7 @@ import {
   Cylinder,
   Cone,
   CircleDot,
+  Lasso,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
 import type { ShapeKind, SolidKind } from '../model/types';
@@ -101,6 +102,18 @@ export function Toolbar() {
         >
           <MousePointer size={20} />
           <span className="tool-shortcut">V</span>
+        </button>
+
+        {/* Lasso Tool */}
+        <button
+          type="button"
+          className={`tool-btn ${currentTool === 'lasso' ? 'active' : ''}`}
+          onClick={() => setTool('lasso')}
+          title="Seleção em Laço (L)"
+          aria-label="Seleção em Laço"
+        >
+          <Lasso size={20} />
+          <span className="tool-shortcut">L</span>
         </button>
 
         {/* Pan / Hand Tool */}
