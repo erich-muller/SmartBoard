@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  BoardDocument, BoardElement, Page, ShapeKind, Style, ToolId,
+  BezierNode, BoardDocument, BoardElement, Page, Point, ShapeKind, SolidKind, Style, ToolId,
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
@@ -13,7 +13,9 @@ export type Draft =
   | { kind: 'stroke'; points: number[][]; style: Style; thinning: number; simulatePressure: boolean }
   | { kind: 'marquee'; x: number; y: number; w: number; h: number }
   | { kind: 'eraser'; x: number; y: number; r: number }
-  | { kind: 'rotation'; x: number; y: number; angle: number };
+  | { kind: 'rotation'; x: number; y: number; angle: number }
+  | { kind: 'bezier'; nodes: BezierNode[]; current: Point; style: Style; closed: boolean }
+  | { kind: 'shapeRecognition'; preview: BoardElement; originalPoints: number[][] };
 
 type ElementPatch = Partial<BoardElement> | ((el: BoardElement) => Partial<BoardElement>);
 
@@ -22,6 +24,9 @@ export interface BoardState {
   pageId: string;
   tool: ToolId;
   shapeKind: ShapeKind;
+  polygonSides: number;
+  solidKind: SolidKind;
+  vertexEditId: string | null;
   toolStyles: Record<ToolId, Style>;
   selectedIds: string[];
   editingId: string | null;
@@ -36,6 +41,9 @@ export interface BoardState {
 
   setTool: (tool: ToolId) => void;
   setShapeKind: (kind: ShapeKind) => void;
+  setPolygonSides: (sides: number) => void;
+  setSolidKind: (kind: SolidKind) => void;
+  setVertexEditId: (id: string | null) => void;
   setToolStyle: (tool: ToolId, patch: Partial<Style>) => void;
   setZoom: (zoom: number) => void;
   setDialog: (dialog: DialogId) => void;
@@ -90,6 +98,9 @@ export const useBoard = create<BoardState>()((set, get) => ({
   pageId: initialDoc.pages[0].id,
   tool: 'pen',
   shapeKind: 'rect',
+  polygonSides: 5,
+  solidKind: 'prism',
+  vertexEditId: null,
   toolStyles: structuredClone(DEFAULT_TOOL_STYLES),
   selectedIds: [],
   editingId: null,
@@ -104,9 +115,17 @@ export const useBoard = create<BoardState>()((set, get) => ({
 
   setTool: (tool) => {
     get().endEdit();
-    set({ tool, selectedIds: tool === 'select' ? get().selectedIds : [], interactingId: null });
+    set({
+      tool,
+      selectedIds: tool === 'select' || tool === 'text' ? get().selectedIds : [],
+      interactingId: null,
+      vertexEditId: null,
+    });
   },
   setShapeKind: (shapeKind) => set({ shapeKind }),
+  setPolygonSides: (polygonSides) => set({ polygonSides }),
+  setSolidKind: (solidKind) => set({ solidKind }),
+  setVertexEditId: (vertexEditId) => set({ vertexEditId }),
   setToolStyle: (tool, patch) =>
     set((s) => ({ toolStyles: { ...s.toolStyles, [tool]: { ...s.toolStyles[tool], ...patch } } })),
   setZoom: (zoom) => set({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) }),

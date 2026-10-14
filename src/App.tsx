@@ -100,6 +100,15 @@ export function App() {
           case 's':
             setTool('shape');
             break;
+          case 'b':
+            setTool('bezier');
+            break;
+          case 'n':
+            setTool('polygon');
+            break;
+          case '3':
+            setTool('solid');
+            break;
           case 't':
             setTool('text');
             break;

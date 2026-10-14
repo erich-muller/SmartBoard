@@ -1,5 +1,7 @@
 import { nanoid } from 'nanoid';
-import type { BoardDocument, Page, PageBackground, PatternId, ShapeKind, Style, ToolId } from './types';
+import type {
+  BoardDocument, Page, PageBackground, PatternId, ShapeKind, SolidKind, Style, ToolId,
+} from './types';
 
 export const uid = () => nanoid(10);
 
@@ -63,6 +65,14 @@ export const SHAPE_KINDS: { id: ShapeKind; label: string }[] = [
   { id: 'double-arrow', label: 'Seta dupla' },
 ];
 
+export const SOLID_KINDS: { id: SolidKind; label: string }[] = [
+  { id: 'prism', label: 'Prisma' },
+  { id: 'pyramid', label: 'Pirâmide' },
+  { id: 'cylinder', label: 'Cilindro' },
+  { id: 'cone', label: 'Cone' },
+  { id: 'sphere', label: 'Esfera' },
+];
+
 export const BASE_STYLE: Style = {
   stroke: '#1f2937',
   fill: 'transparent',
@@ -80,6 +90,9 @@ export const DEFAULT_TOOL_STYLES: Record<ToolId, Style> = {
   highlighter: { ...BASE_STYLE, stroke: '#fde047', strokeWidth: 22, opacity: 0.45 },
   eraser: { ...BASE_STYLE, strokeWidth: 24 },
   shape: { ...BASE_STYLE, stroke: '#3b82f6', fill: 'transparent', strokeWidth: 4 },
+  bezier: { ...BASE_STYLE, stroke: '#6366f1', fill: 'transparent', strokeWidth: 4 },
+  polygon: { ...BASE_STYLE, stroke: '#10b981', fill: 'transparent', strokeWidth: 4 },
+  solid: { ...BASE_STYLE, stroke: '#2563eb', fill: 'rgba(59, 130, 246, 0.08)', strokeWidth: 3 },
   text: { ...BASE_STYLE, fontSize: 24, fill: 'transparent', strokeWidth: 0 },
 };
 

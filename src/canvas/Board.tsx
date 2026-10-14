@@ -210,6 +210,14 @@ export function Board() {
     }
 
     let handler = TOOLS[s.tool];
+    // If tool is 'text' and clicking on an element or handle, delegate to selectTool for moving/rotating
+    if (s.tool === 'text') {
+      const isOverElementOrHandle = target.closest('[data-element-id], [data-handle]');
+      if (isOverElementOrHandle) {
+        handler = TOOLS.select;
+      }
+    }
+
     if (e.button === 1 || spaceHeld.current) handler = handTool;
     if (e.button === 1) e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -248,22 +256,26 @@ export function Board() {
 
   const onDoubleClick = (e: React.MouseEvent) => {
     const s = useBoard.getState();
-    if (s.tool !== 'select') return;
     const target = e.target as HTMLElement;
     if (target.closest('[data-handle]')) return;
     const id = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId;
     const el = id ? selectPage(s).elements.find((x) => x.id === id) : undefined;
     if (el?.type === 'text') {
       s.beginEdit(el.id);
+    } else if (el?.type === 'polygon' || el?.type === 'bezier') {
+      s.setVertexEditId(el.id);
+      s.setSelection([el.id]);
     } else if (el?.type === 'embed') {
       s.setSelection([el.id]);
       s.setInteracting(el.id);
     } else if (!el) {
-      const p = ctx.toPage(e);
-      const docBefore = s.doc;
-      const t = createTextAt({ x: p.x, y: p.y - s.toolStyles.text.fontSize * 0.8 });
-      s.addElements([t], { history: false });
-      s.beginEdit(t.id, docBefore);
+      if (s.tool === 'select' || s.tool === 'text') {
+        const p = ctx.toPage(e);
+        const docBefore = s.doc;
+        const t = createTextAt({ x: p.x, y: p.y - s.toolStyles.text.fontSize * 0.8 });
+        s.addElements([t], { history: false });
+        s.beginEdit(t.id, docBefore);
+      }
     }
   };
 

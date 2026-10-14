@@ -69,7 +69,49 @@ export interface EmbedElement extends BaseElement {
   url: string;
 }
 
-export type BoardElement = StrokeElement | ShapeElement | TextElement | ImageElement | EmbedElement;
+export interface BezierNode {
+  x: number;
+  y: number;
+  cpIn?: Point;
+  cpOut?: Point;
+}
+
+export interface BezierElement extends BaseElement {
+  type: 'bezier';
+  nodes: BezierNode[];
+  closed: boolean;
+}
+
+export interface PolygonElement extends BaseElement {
+  type: 'polygon';
+  sides: number;
+  points: Point[];
+  isRegular?: boolean;
+}
+
+export type SolidKind = 'prism' | 'pyramid' | 'cylinder' | 'cone' | 'sphere';
+
+export interface SolidElement extends BaseElement {
+  type: 'solid';
+  solidKind: SolidKind;
+  sides: number;
+  radius: number;
+  height: number;
+  tiltX: number;
+  tiltY: number;
+  showHiddenLines: boolean;
+}
+
+export type BoardElement =
+  | StrokeElement
+  | ShapeElement
+  | TextElement
+  | ImageElement
+  | EmbedElement
+  | BezierElement
+  | PolygonElement
+  | SolidElement;
+
 export type ElementType = BoardElement['type'];
 
 export type PatternId = 'none' | 'lines' | 'grid' | 'graph' | 'dots' | 'circles' | 'isometric';
@@ -105,6 +147,9 @@ export type ToolId =
   | 'highlighter'
   | 'eraser'
   | 'shape'
+  | 'bezier'
+  | 'polygon'
+  | 'solid'
   | 'text';
 
 export interface Point {

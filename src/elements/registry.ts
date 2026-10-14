@@ -20,5 +20,8 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDefinition> = {
   text: { label: 'Texto', styleKeys: ['textColor', 'fontSize', 'fill', 'stroke', 'strokeWidth', 'opacity'], resize: 'text' },
   image: { label: 'Imagem', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'aspect' },
   embed: { label: 'Página incorporada', styleKeys: [], resize: 'free' },
+  bezier: { label: 'Curva Bézier', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
+  polygon: { label: 'Polígono', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
+  solid: { label: 'Sólido 3D', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
 };
 

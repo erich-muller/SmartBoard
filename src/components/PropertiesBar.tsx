@@ -10,11 +10,15 @@ import {
   Sliders,
   Type,
   MousePointerClick,
+  Edit3,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useBoard, selectPage } from '../store/board';
-import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS } from '../model/defaults';
-import type { DashStyle, Style } from '../model/types';
+import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS, SOLID_KINDS } from '../model/defaults';
+import type { DashStyle, PolygonElement, SolidElement, SolidKind, Style } from '../model/types';
 import { ELEMENT_DEFS } from '../elements/registry';
+import { generateRegularPolygon } from '../lib/curves';
 
 const STROKE_WIDTHS = [2, 4, 8, 14, 20];
 const FONT_SIZES = [16, 20, 24, 32, 44, 60];
@@ -25,6 +29,9 @@ export function PropertiesBar() {
   const selectedIds = useBoard((s) => s.selectedIds);
   const elements = useBoard((s) => selectPage(s).elements);
   const interactingId = useBoard((s) => s.interactingId);
+  const polygonSides = useBoard((s) => s.polygonSides);
+  const solidKind = useBoard((s) => s.solidKind);
+  const vertexEditId = useBoard((s) => s.vertexEditId);
 
   const applyStyle = useBoard((s) => s.applyStyle);
   const setToolStyle = useBoard((s) => s.setToolStyle);
@@ -33,6 +40,9 @@ export function PropertiesBar() {
   const deleteElements = useBoard((s) => s.deleteElements);
   const setInteracting = useBoard((s) => s.setInteracting);
   const updateElements = useBoard((s) => s.updateElements);
+  const setPolygonSides = useBoard((s) => s.setPolygonSides);
+  const setSolidKind = useBoard((s) => s.setSolidKind);
+  const setVertexEditId = useBoard((s) => s.setVertexEditId);
 
   const [expanded, setExpanded] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
@@ -48,7 +58,20 @@ export function PropertiesBar() {
     : toolStyles[tool] || toolStyles.pen;
 
   const def = single ? ELEMENT_DEFS[single.type] : null;
-  const showFill = !hasSelection ? tool === 'shape' || tool === 'text' : def?.styleKeys.includes('fill') ?? true;
+  const isPolygon = !hasSelection ? tool === 'polygon' : single?.type === 'polygon';
+  const isBezier = single?.type === 'bezier';
+  const isSolid = !hasSelection ? tool === 'solid' : single?.type === 'solid';
+
+  const polyEl = single?.type === 'polygon' ? (single as PolygonElement) : null;
+  const solidEl = single?.type === 'solid' ? (single as SolidElement) : null;
+
+  const currentSides = polyEl ? polyEl.sides : polygonSides;
+  const currentSolidKind = solidEl ? solidEl.solidKind : solidKind;
+  const currentSolidSides = solidEl ? solidEl.sides : 4;
+
+  const showFill = !hasSelection
+    ? tool === 'shape' || tool === 'text' || tool === 'bezier' || tool === 'polygon' || tool === 'solid'
+    : def?.styleKeys.includes('fill') ?? true;
   const showStroke = !hasSelection ? tool !== 'text' : def?.styleKeys.includes('stroke') ?? true;
   const showStrokeWidth = !hasSelection ? tool !== 'text' : def?.styleKeys.includes('strokeWidth') ?? true;
   const showTextProps = !hasSelection ? tool === 'text' : single?.type === 'text';
@@ -59,6 +82,36 @@ export function PropertiesBar() {
       applyStyle(patch);
     } else {
       setToolStyle(tool, patch);
+    }
+  };
+
+  const handlePolygonSides = (sides: number) => {
+    const sClamped = Math.max(3, Math.min(24, sides));
+    if (polyEl) {
+      const newPts = generateRegularPolygon(sClamped, polyEl.w, polyEl.h);
+      updateElements([polyEl.id], { sides: sClamped, points: newPts });
+    } else {
+      setPolygonSides(sClamped);
+    }
+  };
+
+  const handleSolidKindChange = (k: SolidKind) => {
+    if (solidEl) {
+      updateElements([solidEl.id], { solidKind: k });
+    } else {
+      setSolidKind(k);
+    }
+  };
+
+  const handleSolidSidesChange = (s: number) => {
+    if (solidEl) {
+      updateElements([solidEl.id], { sides: s });
+    }
+  };
+
+  const handleSolidProp = (patch: Partial<SolidElement>) => {
+    if (solidEl) {
+      updateElements([solidEl.id], patch);
     }
   };
 
@@ -93,6 +146,126 @@ export function PropertiesBar() {
               <ExternalLink size={16} />
             </a>
           </div>
+        )}
+
+        {/* Vertex editing mode toggle for polygon or bezier */}
+        {(isPolygon || isBezier) && single && (
+          <div className="prop-group">
+            <button
+              type="button"
+              className={`prop-pill-btn ${vertexEditId === single.id ? 'active' : ''}`}
+              onClick={() => setVertexEditId(vertexEditId === single.id ? null : single.id)}
+              title={
+                vertexEditId === single.id
+                  ? 'Concluir edição de vértices'
+                  : 'Editar vértices livremente (arraste os pontos ou clique nas arestas para criar novos)'
+              }
+            >
+              <Edit3 size={15} />
+              <span>{vertexEditId === single.id ? 'Concluir Vértices' : 'Editar Vértices'}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Regular Polygon sides */}
+        {isPolygon && (
+          <div className="prop-group">
+            <span className="prop-label">Lados</span>
+            <div className="sides-stepper">
+              <button
+                type="button"
+                className="step-btn"
+                onClick={() => handlePolygonSides(currentSides - 1)}
+                disabled={currentSides <= 3}
+                title="Menos lados"
+              >
+                -
+              </button>
+              <span className="sides-badge">{currentSides}</span>
+              <button
+                type="button"
+                className="step-btn"
+                onClick={() => handlePolygonSides(currentSides + 1)}
+                disabled={currentSides >= 24}
+                title="Mais lados"
+              >
+                +
+              </button>
+            </div>
+            <div className="font-size-pills">
+              {[3, 4, 5, 6, 8, 12].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`size-btn ${currentSides === s ? 'active' : ''}`}
+                  onClick={() => handlePolygonSides(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 3D Solid kind selector */}
+        {isSolid && (
+          <>
+            <div className="prop-group">
+              <span className="prop-label">Sólido</span>
+              <div className="font-size-pills">
+                {SOLID_KINDS.map((sk) => (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    className={`size-btn ${currentSolidKind === sk.id ? 'active' : ''}`}
+                    onClick={() => handleSolidKindChange(sk.id)}
+                    title={sk.label}
+                  >
+                    {sk.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(currentSolidKind === 'prism' || currentSolidKind === 'pyramid') && (
+              <div className="prop-group">
+                <span className="prop-label">Base</span>
+                <div className="font-size-pills">
+                  {[
+                    { s: 3, label: '3' },
+                    { s: 4, label: '4' },
+                    { s: 5, label: '5' },
+                    { s: 6, label: '6' },
+                    { s: 8, label: '8' },
+                  ].map((item) => (
+                    <button
+                      key={item.s}
+                      type="button"
+                      className={`size-btn ${currentSolidSides === item.s ? 'active' : ''}`}
+                      onClick={() => handleSolidSidesChange(item.s)}
+                      title={`Base com ${item.s} lados`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {solidEl && (
+              <div className="prop-group">
+                <button
+                  type="button"
+                  className={`prop-pill-btn ${solidEl.showHiddenLines ? 'active' : ''}`}
+                  onClick={() => handleSolidProp({ showHiddenLines: !solidEl.showHiddenLines })}
+                  title="Alternar visibilidade das arestas traseiras tracejadas"
+                >
+                  {solidEl.showHiddenLines ? <Eye size={15} /> : <EyeOff size={15} />}
+                  <span>Ocultas</span>
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         {/* Text Font Size */}
@@ -308,6 +481,66 @@ export function PropertiesBar() {
               className="adv-range"
             />
           </div>
+
+          {/* 3D Solids Perspective and Dimensions */}
+          {solidEl && (
+            <>
+              <div className="adv-row">
+                <span className="adv-label">Giro Horizontal (X): {Math.round(solidEl.tiltX ?? 20)}°</span>
+                <input
+                  type="range"
+                  min="-60"
+                  max="60"
+                  step="1"
+                  value={solidEl.tiltX ?? 20}
+                  onChange={(e) => handleSolidProp({ tiltX: parseInt(e.target.value, 10) })}
+                  className="adv-range"
+                />
+              </div>
+              <div className="adv-row">
+                <span className="adv-label">Inclinação Perspectiva (Y): {Math.round(solidEl.tiltY ?? 25)}°</span>
+                <input
+                  type="range"
+                  min="15"
+                  max="75"
+                  step="1"
+                  value={solidEl.tiltY ?? 25}
+                  onChange={(e) => handleSolidProp({ tiltY: parseInt(e.target.value, 10) })}
+                  className="adv-range"
+                />
+              </div>
+              <div className="adv-row">
+                <span className="adv-label">Altura: {Math.round(solidEl.h)}px</span>
+                <input
+                  type="range"
+                  min="60"
+                  max="600"
+                  step="10"
+                  value={Math.round(solidEl.h)}
+                  onChange={(e) => {
+                    const newH = parseInt(e.target.value, 10);
+                    handleSolidProp({ h: newH, height: newH });
+                  }}
+                  className="adv-range"
+                />
+              </div>
+              <div className="adv-row">
+                <span className="adv-label">Largura / Raio: {Math.round(solidEl.w)}px</span>
+                <input
+                  type="range"
+                  min="60"
+                  max="600"
+                  step="10"
+                  value={Math.round(solidEl.w)}
+                  onChange={(e) => {
+                    const newW = parseInt(e.target.value, 10);
+                    handleSolidProp({ w: newW, radius: newW / 2 });
+                  }}
+                  className="adv-range"
+                />
+              </div>
+            </>
+          )}
 
           {/* Lock / Unlock */}
           {hasSelection && (

@@ -3,6 +3,7 @@
 @import '@fontsource/nunito/700.css';
 @import '@fontsource/nunito/800.css';
 @import 'highlight.js/styles/github.css';
+@import 'katex/dist/katex.min.css';
 
 :root {
   --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -31,8 +32,38 @@
 
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+body, h1, h2, h3, h4, h5, h6, p, ul, ol, figure, blockquote, dl, dd {
   margin: 0;
   padding: 0;
+}
+
+/* Protect KaTeX from resets */
+.katex, .katex * {
+  box-sizing: content-box !important;
+}
+
+.katex {
+  font-size: 1.15em;
+  text-rendering: auto;
+  line-height: normal;
+  white-space: normal;
+}
+
+.katex-display {
+  margin: 0.6em 0 !important;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.katex .vlist-t,
+.katex .vlist-r,
+.katex .vlist,
+.katex .msupsub,
+.katex .frac-line {
+  box-sizing: content-box !important;
 }
 
 html, body, #root {
@@ -1119,6 +1150,161 @@ html, body, #root {
   accent-color: var(--primary);
 }
 
+/* Stepper for polygon sides */
+.sides-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #f1f5f9;
+  padding: 2px 4px;
+  border-radius: var(--radius-full);
+}
+
+.step-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 0.8rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.15s ease;
+}
+
+.step-btn:hover:not(:disabled) {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.sides-badge {
+  min-width: 20px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+/* Vertex Edit Layer and Dots */
+.vertex-edit-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+}
+
+.vertex-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  margin-top: -7px;
+  background: #ffffff;
+  border: 2.5px solid var(--primary);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+  pointer-events: all;
+  transition: transform 0.12s ease;
+  z-index: 46;
+}
+
+.vertex-dot:hover {
+  transform: scale(1.3);
+  border-color: var(--primary-hover);
+  background: #eef2ff;
+}
+
+.vertex-dot:active {
+  cursor: grabbing;
+  transform: scale(1.2);
+  background: var(--primary);
+}
+
+.bezier-node-dot {
+  border-color: #6366f1;
+}
+
+.bezier-node-dot:hover {
+  border-color: #4f46e5;
+}
+
+.vertex-mid-dot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  background: #10b981;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  pointer-events: all;
+  transition: transform 0.15s ease, background 0.15s ease;
+  z-index: 47;
+  user-select: none;
+}
+
+.vertex-mid-dot:hover {
+  transform: scale(1.35);
+  background: #059669;
+}
+
+/* Shape recognition live feedback */
+.draft-shape-recognition-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.shape-snapped-badge {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #1e1b4b;
+  color: #ffffff;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(30, 27, 75, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  animation: badgePop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+@keyframes badgePop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
 /* --------------------------------- Modals ---------------------------------- */
 
 .modal-dialog {
@@ -1354,11 +1540,19 @@ html, body, #root {
 }
 
 .pattern-preview-box {
+  position: relative;
   width: 100%;
   height: 60px;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid #f1f5f9;
+}
+
+.pattern-preview-box .page-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .pattern-name {
@@ -1862,3 +2056,4 @@ kbd {
 .modal-btn-secondary:hover {
   background: #e2e8f0;
 }
+

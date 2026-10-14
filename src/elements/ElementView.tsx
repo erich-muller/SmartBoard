@@ -1,10 +1,12 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import type {
-  BoardElement, EmbedElement, ImageElement, ShapeElement, StrokeElement, Style, TextElement,
+  BezierElement, BoardElement, EmbedElement, ImageElement, PolygonElement, ShapeElement, SolidElement, StrokeElement, Style, TextElement,
 } from '../model/types';
 import { freehandPath } from '../lib/freehand';
 import { MarkdownView } from '../lib/markdown';
+import { bezierNodesToPath, polygonPointsToPath } from '../lib/curves';
+import { computeSolidPaths } from '../lib/solids3d';
 import { useBoard } from '../store/board';
 
 export function dashArray(style: Style): string | undefined {
@@ -220,6 +222,125 @@ export function EmbedView({ el, interacting }: { el: EmbedElement; interacting: 
   );
 }
 
+/* ---------------------------------- Bezier --------------------------------- */
+
+export function BezierView({ el }: { el: BezierElement }) {
+  const { style, nodes, closed, w, h } = el;
+  const sw = style.strokeWidth;
+  const hasFill = closed && style.fill !== 'transparent';
+  const d = bezierNodesToPath(nodes, closed);
+
+  return (
+    <svg className="el-svg" width={w} height={h} overflow="visible">
+      <path
+        d={d}
+        fill={hasFill ? style.fill : 'none'}
+        stroke={sw > 0 ? style.stroke : 'none'}
+        strokeWidth={sw}
+        strokeDasharray={dashArray(style)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={d}
+        className={hasFill ? 'hit-painted' : 'hit-stroke'}
+        fill="transparent"
+        stroke="transparent"
+        strokeWidth={Math.max(sw, 1) + 14}
+      />
+    </svg>
+  );
+}
+
+/* --------------------------------- Polygon --------------------------------- */
+
+export function PolygonView({ el }: { el: PolygonElement }) {
+  const { style, points, w, h } = el;
+  const sw = style.strokeWidth;
+  const hasFill = style.fill !== 'transparent';
+  const d = polygonPointsToPath(points);
+
+  return (
+    <svg className="el-svg" width={w} height={h} overflow="visible">
+      <path
+        d={d}
+        fill={hasFill ? style.fill : 'none'}
+        stroke={sw > 0 ? style.stroke : 'none'}
+        strokeWidth={sw}
+        strokeDasharray={dashArray(style)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={d}
+        className={hasFill ? 'hit-painted' : 'hit-stroke'}
+        fill="transparent"
+        stroke="transparent"
+        strokeWidth={Math.max(sw, 1) + 14}
+      />
+    </svg>
+  );
+}
+
+/* ---------------------------------- Solid ---------------------------------- */
+
+export function SolidView({ el }: { el: SolidElement }) {
+  const { style } = el;
+  const { visibleFaces, visibleLines, hiddenLines } = computeSolidPaths(el);
+  const sw = style.strokeWidth;
+  const hasFill = style.fill !== 'transparent';
+
+  return (
+    <svg className="el-svg" width={el.w} height={el.h} overflow="visible">
+      {/* Semi-transparent faces */}
+      {hasFill &&
+        visibleFaces.map((d, i) => (
+          <path key={`face-${i}`} d={d} fill={style.fill} stroke="none" />
+        ))}
+
+      {/* Hidden rear dashed edges */}
+      {hiddenLines.map((d, i) => (
+        <path
+          key={`hid-${i}`}
+          d={d}
+          fill="none"
+          stroke={style.stroke}
+          strokeWidth={Math.max(1, sw * 0.75)}
+          strokeDasharray="4 4"
+          strokeLinecap="round"
+          opacity={0.65}
+        />
+      ))}
+
+      {/* Visible front solid edges */}
+      {visibleLines.map((d, i) => (
+        <path
+          key={`vis-${i}`}
+          d={d}
+          fill="none"
+          stroke={style.stroke}
+          strokeWidth={sw}
+          strokeDasharray={dashArray(style)}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+
+      {/* Click / Pointer hit area */}
+      <rect
+        x={0}
+        y={0}
+        width={el.w}
+        height={el.h}
+        className={hasFill ? 'hit-painted' : 'hit-stroke'}
+        fill="transparent"
+        stroke="transparent"
+        strokeWidth={sw + 12}
+      />
+    </svg>
+  );
+}
+
 /* ------------------------------- Element shell ----------------------------- */
 
 interface ElementViewProps {
@@ -251,6 +372,9 @@ function renderElement(el: BoardElement, editing: boolean, interacting: boolean)
     case 'text': return <TextView el={el} editing={editing} />;
     case 'image': return <ImageView el={el} />;
     case 'embed': return <EmbedView el={el} interacting={interacting} />;
+    case 'bezier': return <BezierView el={el} />;
+    case 'polygon': return <PolygonView el={el} />;
+    case 'solid': return <SolidView el={el} />;
     default: return null;
   }
 }

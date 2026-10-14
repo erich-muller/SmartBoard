@@ -15,10 +15,17 @@ import {
   Globe,
   Hand,
   ChevronUp,
+  Spline,
+  Hexagon,
+  Box,
+  Pyramid,
+  Cylinder,
+  Cone,
+  CircleDot,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
-import type { ShapeKind } from '../model/types';
-import { SHAPE_KINDS } from '../model/defaults';
+import type { ShapeKind, SolidKind } from '../model/types';
+import { SHAPE_KINDS, SOLID_KINDS } from '../model/defaults';
 import { pickImageFile } from '../canvas/insert';
 
 const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
@@ -30,21 +37,36 @@ const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
   'double-arrow': MoveHorizontal,
 };
 
+const SOLID_ICONS: Record<SolidKind, typeof Box> = {
+  prism: Box,
+  pyramid: Pyramid,
+  cylinder: Cylinder,
+  cone: Cone,
+  sphere: CircleDot,
+};
+
 export function Toolbar() {
   const currentTool = useBoard((s) => s.tool);
   const shapeKind = useBoard((s) => s.shapeKind);
+  const solidKind = useBoard((s) => s.solidKind);
   const setTool = useBoard((s) => s.setTool);
   const setShapeKind = useBoard((s) => s.setShapeKind);
+  const setSolidKind = useBoard((s) => s.setSolidKind);
   const setDialog = useBoard((s) => s.setDialog);
 
   const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
+  const [solidMenuOpen, setSolidMenuOpen] = useState(false);
   const shapeMenuRef = useRef<HTMLDivElement>(null);
+  const solidMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close shape menu when clicking outside
+  // Close menus when clicking outside
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (shapeMenuRef.current && !shapeMenuRef.current.contains(e.target as Node)) {
         setShapeMenuOpen(false);
+      }
+      if (solidMenuRef.current && !solidMenuRef.current.contains(e.target as Node)) {
+        setSolidMenuOpen(false);
       }
     };
     window.addEventListener('mousedown', handler);
@@ -52,6 +74,7 @@ export function Toolbar() {
   }, []);
 
   const ActiveShapeIcon = SHAPE_ICONS[shapeKind] || Square;
+  const ActiveSolidIcon = SOLID_ICONS[solidKind] || Box;
 
   return (
     <nav className="toolbar-container" aria-label="Ferramentas do quadro">
@@ -165,8 +188,76 @@ export function Toolbar() {
             </div>
           )}
         </div>
+        {/* Bezier Tool */}
+        <button
+          type="button"
+          className={`tool-btn ${currentTool === 'bezier' ? 'active' : ''}`}
+          onClick={() => setTool('bezier')}
+          title="Curva de Bézier (B)"
+          aria-label="Curva de Bézier"
+        >
+          <Spline size={20} />
+          <span className="tool-shortcut">B</span>
+        </button>
 
-        {/* Text */}
+        {/* Polygon Tool */}
+        <button
+          type="button"
+          className={`tool-btn ${currentTool === 'polygon' ? 'active' : ''}`}
+          onClick={() => setTool('polygon')}
+          title="Polígonos regulares (N)"
+          aria-label="Polígono regular"
+        >
+          <Hexagon size={20} />
+          <span className="tool-shortcut">N</span>
+        </button>
+
+        {/* 3D Solids with Popover */}
+        <div className="shape-tool-wrapper" ref={solidMenuRef}>
+          <button
+            type="button"
+            className={`tool-btn shape-trigger ${currentTool === 'solid' ? 'active' : ''}`}
+            onClick={() => {
+              if (currentTool === 'solid') {
+                setSolidMenuOpen(!solidMenuOpen);
+              } else {
+                setTool('solid');
+              }
+            }}
+            title="Sólidos geométricos 3D (3)"
+            aria-label="Sólidos geométricos"
+          >
+            <ActiveSolidIcon size={20} />
+            <ChevronUp size={12} className={`shape-chevron ${solidMenuOpen ? 'open' : ''}`} />
+            <span className="tool-shortcut">3</span>
+          </button>
+
+          {solidMenuOpen && (
+            <div className="shape-dropdown" role="menu">
+              <div className="shape-dropdown-grid">
+                {SOLID_KINDS.map((sk) => {
+                  const Icon = SOLID_ICONS[sk.id] || Box;
+                  return (
+                    <button
+                      key={sk.id}
+                      type="button"
+                      className={`shape-opt-btn ${solidKind === sk.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setSolidKind(sk.id);
+                        setTool('solid');
+                        setSolidMenuOpen(false);
+                      }}
+                      title={sk.label}
+                    >
+                      <Icon size={18} />
+                      <span className="shape-opt-label">{sk.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className={`tool-btn ${currentTool === 'text' ? 'active' : ''}`}

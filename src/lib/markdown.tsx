@@ -54,7 +54,10 @@ const components: Components = {
 };
 
 const remarkPlugins = [remarkGfm, remarkMath, remarkAlerts];
-const rehypePlugins = [rehypeKatex, [rehypeHighlight, { detect: true, ignoreMissing: true }]] as never;
+const rehypePlugins = [
+  [rehypeKatex, { output: 'html', strict: false, throwOnError: false }],
+  [rehypeHighlight, { detect: true, ignoreMissing: true }],
+] as never;
 
 export const MarkdownView = memo(function MarkdownView({ text }: { text: string }) {
   return (

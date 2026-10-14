@@ -77,6 +77,15 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
                   <span>Formas geométricas</span> <kbd>R</kbd>
                 </li>
                 <li>
+                  <span>Curva de Bézier</span> <kbd>B</kbd>
+                </li>
+                <li>
+                  <span>Polígonos regulares</span> <kbd>N</kbd>
+                </li>
+                <li>
+                  <span>Sólidos geométricos 3D</span> <kbd>3</kbd>
+                </li>
+                <li>
                   <span>Caixa de texto</span> <kbd>T</kbd>
                 </li>
                 <li>
@@ -88,9 +97,18 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
             {/* Editing and Gestures */}
             <div className="shortcut-card">
               <h3 className="shortcut-card-title">
-                <Sparkles size={16} /> Gestos & Snaps
+                <Sparkles size={16} /> Gestos & Recursos
               </h3>
               <ul className="shortcut-list">
+                <li>
+                  <span>Reconhecer forma à mão livre</span> <span>Segurar traço</span>
+                </li>
+                <li>
+                  <span>Editar vértices do polígono/curva</span> <span>Duplo clique</span>
+                </li>
+                <li>
+                  <span>Editar caixa de texto</span> <span>Duplo clique</span>
+                </li>
                 <li>
                   <span>Rotação com snap de 15°</span> <span>Automático</span>
                 </li>
@@ -154,3 +172,4 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
     </dialog>
   );
 }
+

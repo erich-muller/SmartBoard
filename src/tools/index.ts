@@ -6,6 +6,9 @@ import { createPenTool } from './pen';
 import { eraserTool } from './eraser';
 import { shapeTool } from './shape';
 import { textTool } from './text';
+import { bezierTool } from './bezier';
+import { polygonTool } from './polygon';
+import { solidTool } from './solid';
 
 export const TOOLS: Record<ToolId, ToolHandler> = {
   select: selectTool,
@@ -14,8 +17,10 @@ export const TOOLS: Record<ToolId, ToolHandler> = {
   highlighter: createPenTool('highlighter'),
   eraser: eraserTool,
   shape: shapeTool,
+  bezier: bezierTool,
+  polygon: polygonTool,
+  solid: solidTool,
   text: textTool,
 };
 
 export { handTool };
-
