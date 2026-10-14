@@ -1,0 +1,121 @@
+/**
+ * Core document model.
+ *
+ * Everything that is persisted lives in a `BoardDocument`. Elements are plain
+ * serialisable objects so they can be stored, synced or exported easily.
+ * New element kinds can be added by extending `BoardElement` and registering a
+ * renderer in `src/elements/registry.tsx`.
+ */
+
+export type DashStyle = 'solid' | 'dashed' | 'dotted';
+
+/** Visual attributes shared by every element and every tool. */
+export interface Style {
+  stroke: string;
+  fill: string;
+  strokeWidth: number;
+  opacity: number;
+  dash: DashStyle;
+  fontSize: number;
+  textColor: string;
+}
+
+export type StyleKey = keyof Style;
+
+export interface BaseElement {
+  id: string;
+  type: string;
+  /** Top-left corner of the un-rotated box, in page units. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Rotation around the box center, in degrees. */
+  rotation: number;
+  style: Style;
+  locked?: boolean;
+}
+
+export interface StrokeElement extends BaseElement {
+  type: 'stroke';
+  /** [x, y, pressure] relative to the element origin at creation size (baseW x baseH). */
+  points: number[][];
+  baseW: number;
+  baseH: number;
+  /** perfect-freehand thinning (0 = constant width, used by highlighter). */
+  thinning: number;
+  simulatePressure: boolean;
+}
+
+export type ShapeKind = 'rect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'double-arrow';
+
+export interface ShapeElement extends BaseElement {
+  type: 'shape';
+  shape: ShapeKind;
+}
+
+export interface TextElement extends BaseElement {
+  type: 'text';
+  text: string;
+}
+
+export interface ImageElement extends BaseElement {
+  type: 'image';
+  src: string;
+}
+
+export interface EmbedElement extends BaseElement {
+  type: 'embed';
+  url: string;
+}
+
+export type BoardElement = StrokeElement | ShapeElement | TextElement | ImageElement | EmbedElement;
+export type ElementType = BoardElement['type'];
+
+export type PatternId = 'none' | 'lines' | 'grid' | 'graph' | 'dots' | 'circles' | 'isometric';
+
+export interface PageBackground {
+  color: string;
+  pattern: PatternId;
+  spacing: number;
+}
+
+export interface Page {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  /** Infinite pages keep a fixed width and grow in height while scrolling. */
+  infinite: boolean;
+  background: PageBackground;
+  elements: BoardElement[];
+}
+
+export interface BoardDocument {
+  version: 1;
+  id: string;
+  title: string;
+  pages: Page[];
+}
+
+export type ToolId =
+  | 'select'
+  | 'hand'
+  | 'pen'
+  | 'highlighter'
+  | 'eraser'
+  | 'shape'
+  | 'text';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+

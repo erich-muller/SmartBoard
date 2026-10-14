@@ -1,0 +1,24 @@
+import type { ElementType, StyleKey } from '../model/types';
+
+export type ResizeMode = 'free' | 'aspect' | 'text';
+
+export interface ElementDefinition {
+  label: string;
+  /** Style attributes exposed in the properties panel. */
+  styleKeys: StyleKey[];
+  /** free: any ratio (shift keeps ratio) · aspect: corners keep ratio · text: width reflows, corners scale font. */
+  resize: ResizeMode;
+}
+
+/**
+ * Metadata for every element type. To add a new element kind, add its type in
+ * `model/types.ts`, a renderer in `ElementView.tsx` and an entry here.
+ */
+export const ELEMENT_DEFS: Record<ElementType, ElementDefinition> = {
+  stroke: { label: 'Traço', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'free' },
+  shape: { label: 'Forma', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
+  text: { label: 'Texto', styleKeys: ['textColor', 'fontSize', 'fill', 'stroke', 'strokeWidth', 'opacity'], resize: 'text' },
+  image: { label: 'Imagem', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'aspect' },
+  embed: { label: 'Página incorporada', styleKeys: [], resize: 'free' },
+};
+
