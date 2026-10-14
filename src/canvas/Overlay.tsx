@@ -254,21 +254,32 @@ export function DraftLayer() {
         [...draft.nodes, { x: draft.current.x, y: draft.current.y }],
         draft.closed,
       );
+      const last = draft.nodes[draft.nodes.length - 1] || draft.current;
       return (
-        <svg className="draft-svg" overflow="visible" style={{ opacity: draft.style.opacity }}>
-          <path
-            d={d}
-            fill={draft.closed ? draft.style.fill : 'none'}
-            stroke={draft.style.stroke}
-            strokeWidth={sw}
-            strokeDasharray="6 4"
-            strokeLinecap="round"
-          />
-          {draft.nodes.map((n, i) => (
-            <circle key={i} cx={n.x} cy={n.y} r={5} fill="#4f46e5" stroke="#ffffff" strokeWidth={2} />
-          ))}
-          <circle cx={draft.current.x} cy={draft.current.y} r={6} fill="#06b6d4" stroke="#ffffff" strokeWidth={2} />
-        </svg>
+        <div className="draft-bezier-container" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          <svg className="draft-svg" overflow="visible" style={{ opacity: draft.style.opacity }}>
+            <path
+              d={d}
+              fill={draft.closed ? draft.style.fill : 'none'}
+              stroke={draft.style.stroke}
+              strokeWidth={sw}
+              strokeDasharray="6 4"
+              strokeLinecap="round"
+            />
+            {draft.nodes.map((n, i) => (
+              <circle key={i} cx={n.x} cy={n.y} r={5} fill="#4f46e5" stroke="#ffffff" strokeWidth={2} />
+            ))}
+            <circle cx={draft.current.x} cy={draft.current.y} r={6} fill="#06b6d4" stroke="#ffffff" strokeWidth={2} />
+          </svg>
+          {draft.nodes.length >= 2 && (
+            <div
+              className="shape-snapped-badge"
+              style={{ left: last.x, top: last.y - 12 }}
+            >
+              Enter ou duplo clique para concluir
+            </div>
+          )}
+        </div>
       );
     }
 

@@ -7,6 +7,7 @@ import { DraftLayer, SelectionOverlay } from './Overlay';
 import { TOOLS, handTool } from '../tools';
 import type { ToolContext, ToolHandler } from '../tools/types';
 import { createTextAt } from '../tools/text';
+import { finishActiveBezier } from '../tools/bezier';
 import { aabb } from '../model/geometry';
 import type { Point } from '../model/types';
 import { boardApi, insertEmbed, insertImageFile, insertImageSrc, IMAGE_URL_RE } from './insert';
@@ -210,11 +211,24 @@ export function Board() {
     }
 
     let handler = TOOLS[s.tool];
-    // If tool is 'text' and clicking on an element or handle, delegate to selectTool for moving/rotating
+    // If tool is 'text'
     if (s.tool === 'text') {
-      const isOverElementOrHandle = target.closest('[data-element-id], [data-handle]');
-      if (isOverElementOrHandle) {
+      const handle = target.closest('[data-handle]');
+      if (handle) {
         handler = TOOLS.select;
+      } else {
+        const textEl = target.closest<HTMLElement>('.el-text, [data-element-id]');
+        const id = textEl?.dataset.elementId;
+        const found = id ? selectPage(s).elements.find((x) => x.id === id) : null;
+        if (found && found.type === 'text') {
+          s.setSelection([found.id]);
+          s.beginEdit(found.id);
+          return;
+        }
+        // If clicking on another element's body, delegate to select
+        if (target.closest('[data-element-id]')) {
+          handler = TOOLS.select;
+        }
       }
     }
 
@@ -258,9 +272,26 @@ export function Board() {
     const s = useBoard.getState();
     const target = e.target as HTMLElement;
     if (target.closest('[data-handle]')) return;
-    const id = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId;
+
+    if (s.tool === 'bezier') {
+      finishActiveBezier();
+      return;
+    }
+
+    let id = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId;
+    if (!id && s.selectedIds.length === 1) {
+      const selEl = selectPage(s).elements.find((x) => x.id === s.selectedIds[0]);
+      if (selEl) {
+        const p = ctx.toPage(e);
+        if (p.x >= selEl.x && p.x <= selEl.x + selEl.w && p.y >= selEl.y && p.y <= selEl.y + selEl.h) {
+          id = selEl.id;
+        }
+      }
+    }
+
     const el = id ? selectPage(s).elements.find((x) => x.id === id) : undefined;
     if (el?.type === 'text') {
+      s.setSelection([el.id]);
       s.beginEdit(el.id);
     } else if (el?.type === 'polygon' || el?.type === 'bezier') {
       s.setVertexEditId(el.id);

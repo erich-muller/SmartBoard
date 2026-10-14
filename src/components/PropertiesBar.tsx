@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Copy,
   Trash2,
@@ -13,6 +13,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  ChevronDown,
 } from 'lucide-react';
 import { useBoard, selectPage } from '../store/board';
 import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS, SOLID_KINDS } from '../model/defaults';
@@ -22,6 +23,8 @@ import { generateRegularPolygon } from '../lib/curves';
 
 const STROKE_WIDTHS = [2, 4, 8, 14, 20];
 const FONT_SIZES = [16, 20, 24, 32, 44, 60];
+
+type OpenMenuId = 'stroke' | 'fill' | 'text' | 'solidKind' | 'solidSides' | null;
 
 export function PropertiesBar() {
   const tool = useBoard((s) => s.tool);
@@ -43,9 +46,22 @@ export function PropertiesBar() {
   const setPolygonSides = useBoard((s) => s.setPolygonSides);
   const setSolidKind = useBoard((s) => s.setSolidKind);
   const setVertexEditId = useBoard((s) => s.setVertexEditId);
+  const beginEdit = useBoard((s) => s.beginEdit);
 
   const [expanded, setExpanded] = useState(false);
+  const [openMenu, setOpenMenu] = useState<OpenMenuId>(null);
   const barRef = useRef<HTMLDivElement>(null);
+
+  // Close open dropdowns when clicking outside
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (barRef.current && !barRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener('mousedown', handler);
+    return () => window.removeEventListener('mousedown', handler);
+  }, []);
 
   const selSet = new Set(selectedIds);
   const selectedElements = elements.filter((e) => selSet.has(e.id));
@@ -148,6 +164,21 @@ export function PropertiesBar() {
           </div>
         )}
 
+        {/* Text Edit Button */}
+        {single?.type === 'text' && (
+          <div className="prop-group">
+            <button
+              type="button"
+              className="prop-pill-btn active"
+              onClick={() => beginEdit(single.id)}
+              title="Editar conteúdo do texto (Duplo clique ou Enter)"
+            >
+              <Edit3 size={15} />
+              <span>Editar Texto</span>
+            </button>
+          </div>
+        )}
+
         {/* Vertex editing mode toggle for polygon or bezier */}
         {(isPolygon || isBezier) && single && (
           <div className="prop-group">
@@ -167,7 +198,7 @@ export function PropertiesBar() {
           </div>
         )}
 
-        {/* Regular Polygon sides */}
+        {/* Regular Polygon sides stepper */}
         {isPolygon && (
           <div className="prop-group">
             <span className="prop-label">Lados</span>
@@ -193,7 +224,7 @@ export function PropertiesBar() {
               </button>
             </div>
             <div className="font-size-pills">
-              {[3, 4, 5, 6, 8, 12].map((s) => (
+              {[3, 4, 5, 6, 8].map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -207,48 +238,78 @@ export function PropertiesBar() {
           </div>
         )}
 
-        {/* 3D Solid kind selector */}
+        {/* 3D Solid Dropdown Selectors */}
         {isSolid && (
           <>
-            <div className="prop-group">
-              <span className="prop-label">Sólido</span>
-              <div className="font-size-pills">
-                {SOLID_KINDS.map((sk) => (
-                  <button
-                    key={sk.id}
-                    type="button"
-                    className={`size-btn ${currentSolidKind === sk.id ? 'active' : ''}`}
-                    onClick={() => handleSolidKindChange(sk.id)}
-                    title={sk.label}
-                  >
-                    {sk.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {(currentSolidKind === 'prism' || currentSolidKind === 'pyramid') && (
-              <div className="prop-group">
-                <span className="prop-label">Base</span>
-                <div className="font-size-pills">
-                  {[
-                    { s: 3, label: '3' },
-                    { s: 4, label: '4' },
-                    { s: 5, label: '5' },
-                    { s: 6, label: '6' },
-                    { s: 8, label: '8' },
-                  ].map((item) => (
+            {/* Solid Kind Dropdown */}
+            <div className="prop-dropdown-wrapper">
+              <button
+                type="button"
+                className={`prop-dropdown-btn ${openMenu === 'solidKind' ? 'active' : ''}`}
+                onClick={() => setOpenMenu(openMenu === 'solidKind' ? null : 'solidKind')}
+                title="Escolher sólido geométrico"
+              >
+                <span className="prop-dropdown-label">
+                  {SOLID_KINDS.find((k) => k.id === currentSolidKind)?.label || 'Sólido'}
+                </span>
+                <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'solidKind' ? 'open' : ''}`} />
+              </button>
+              {openMenu === 'solidKind' && (
+                <div className="prop-popover-menu select-list" role="menu">
+                  {SOLID_KINDS.map((sk) => (
                     <button
-                      key={item.s}
+                      key={sk.id}
                       type="button"
-                      className={`size-btn ${currentSolidSides === item.s ? 'active' : ''}`}
-                      onClick={() => handleSolidSidesChange(item.s)}
-                      title={`Base com ${item.s} lados`}
+                      className={`prop-menu-item ${currentSolidKind === sk.id ? 'active' : ''}`}
+                      onClick={() => {
+                        handleSolidKindChange(sk.id);
+                        setOpenMenu(null);
+                      }}
                     >
-                      {item.label}
+                      <span>{sk.label}</span>
                     </button>
                   ))}
                 </div>
+              )}
+            </div>
+
+            {/* Base Sides Dropdown (for prism, pyramid, frustum) */}
+            {(currentSolidKind === 'prism' || currentSolidKind === 'pyramid' || currentSolidKind === 'frustum') && (
+              <div className="prop-dropdown-wrapper">
+                <button
+                  type="button"
+                  className={`prop-dropdown-btn ${openMenu === 'solidSides' ? 'active' : ''}`}
+                  onClick={() => setOpenMenu(openMenu === 'solidSides' ? null : 'solidSides')}
+                  title="Lados da base do sólido"
+                >
+                  <span className="prop-dropdown-label">
+                    Base: {currentSolidSides} lados
+                  </span>
+                  <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'solidSides' ? 'open' : ''}`} />
+                </button>
+                {openMenu === 'solidSides' && (
+                  <div className="prop-popover-menu select-list" role="menu">
+                    {[
+                      { s: 3, label: '3 lados (Triangular)' },
+                      { s: 4, label: '4 lados (Quadrangular)' },
+                      { s: 5, label: '5 lados (Pentagonal)' },
+                      { s: 6, label: '6 lados (Hexagonal)' },
+                      { s: 8, label: '8 lados (Octogonal)' },
+                    ].map((item) => (
+                      <button
+                        key={item.s}
+                        type="button"
+                        className={`prop-menu-item ${currentSolidSides === item.s ? 'active' : ''}`}
+                        onClick={() => {
+                          handleSolidSidesChange(item.s);
+                          setOpenMenu(null);
+                        }}
+                      >
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -289,90 +350,144 @@ export function PropertiesBar() {
           </div>
         )}
 
-        {/* Stroke / Outline Color */}
+        {/* Stroke / Outline Color Dropdown */}
         {showStroke && (
-          <div className="prop-group">
-            <span className="prop-label">{showTextProps ? 'Borda' : 'Traço'}</span>
-            <div className="color-swatches">
-              {palette.slice(0, 8).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`swatch-btn ${activeStyle.stroke.toLowerCase() === c.toLowerCase() ? 'active' : ''}`}
-                  style={{ backgroundColor: c }}
-                  onClick={() => handleUpdate({ stroke: c })}
-                  title={c}
-                />
-              ))}
-              <label className="swatch-custom" title="Cor personalizada">
-                <input
-                  type="color"
-                  value={activeStyle.stroke.startsWith('#') ? activeStyle.stroke : '#1f2937'}
-                  onChange={(e) => handleUpdate({ stroke: e.target.value })}
-                />
-                <span className="swatch-custom-dot" style={{ backgroundColor: activeStyle.stroke }} />
-              </label>
-            </div>
+          <div className="prop-dropdown-wrapper">
+            <button
+              type="button"
+              className={`prop-dropdown-btn ${openMenu === 'stroke' ? 'active' : ''}`}
+              onClick={() => setOpenMenu(openMenu === 'stroke' ? null : 'stroke')}
+              title="Cor do traço / borda"
+            >
+              <span className="swatch-preview-dot" style={{ backgroundColor: activeStyle.stroke }} />
+              <span className="prop-dropdown-label">{showTextProps ? 'Borda' : 'Traço'}</span>
+              <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'stroke' ? 'open' : ''}`} />
+            </button>
+            {openMenu === 'stroke' && (
+              <div className="prop-popover-menu" role="menu">
+                <div className="color-swatches-grid">
+                  {palette.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`swatch-btn ${activeStyle.stroke.toLowerCase() === c.toLowerCase() ? 'active' : ''}`}
+                      style={{ backgroundColor: c }}
+                      onClick={() => {
+                        handleUpdate({ stroke: c });
+                        setOpenMenu(null);
+                      }}
+                      title={c}
+                    />
+                  ))}
+                  <label className="swatch-custom" title="Cor personalizada">
+                    <input
+                      type="color"
+                      value={activeStyle.stroke.startsWith('#') ? activeStyle.stroke : '#1f2937'}
+                      onChange={(e) => handleUpdate({ stroke: e.target.value })}
+                    />
+                    <span className="swatch-custom-dot" style={{ backgroundColor: activeStyle.stroke }} />
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Fill Color */}
+        {/* Fill Color Dropdown */}
         {showFill && (
-          <div className="prop-group">
-            <span className="prop-label">Fundo</span>
-            <div className="color-swatches">
-              <button
-                type="button"
-                className={`swatch-btn transparent ${activeStyle.fill === 'transparent' ? 'active' : ''}`}
-                onClick={() => handleUpdate({ fill: 'transparent' })}
-                title="Transparente"
+          <div className="prop-dropdown-wrapper">
+            <button
+              type="button"
+              className={`prop-dropdown-btn ${openMenu === 'fill' ? 'active' : ''}`}
+              onClick={() => setOpenMenu(openMenu === 'fill' ? null : 'fill')}
+              title="Cor de preenchimento / fundo"
+            >
+              <span
+                className={`swatch-preview-dot ${activeStyle.fill === 'transparent' ? 'transparent' : ''}`}
+                style={{ backgroundColor: activeStyle.fill === 'transparent' ? undefined : activeStyle.fill }}
               />
-              {FILL_COLORS.filter((c) => c !== 'transparent').slice(0, 7).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`swatch-btn ${activeStyle.fill.toLowerCase() === c.toLowerCase() ? 'active' : ''}`}
-                  style={{ backgroundColor: c }}
-                  onClick={() => handleUpdate({ fill: c })}
-                  title={c}
-                />
-              ))}
-              <label className="swatch-custom" title="Cor personalizada">
-                <input
-                  type="color"
-                  value={activeStyle.fill.startsWith('#') ? activeStyle.fill : '#ffffff'}
-                  onChange={(e) => handleUpdate({ fill: e.target.value })}
-                />
-                <span className="swatch-custom-dot" style={{ backgroundColor: activeStyle.fill }} />
-              </label>
-            </div>
+              <span className="prop-dropdown-label">Fundo</span>
+              <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'fill' ? 'open' : ''}`} />
+            </button>
+            {openMenu === 'fill' && (
+              <div className="prop-popover-menu" role="menu">
+                <div className="color-swatches-grid">
+                  <button
+                    type="button"
+                    className={`swatch-btn transparent ${activeStyle.fill === 'transparent' ? 'active' : ''}`}
+                    onClick={() => {
+                      handleUpdate({ fill: 'transparent' });
+                      setOpenMenu(null);
+                    }}
+                    title="Transparente"
+                  />
+                  {FILL_COLORS.filter((c) => c !== 'transparent').map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`swatch-btn ${activeStyle.fill.toLowerCase() === c.toLowerCase() ? 'active' : ''}`}
+                      style={{ backgroundColor: c }}
+                      onClick={() => {
+                        handleUpdate({ fill: c });
+                        setOpenMenu(null);
+                      }}
+                      title={c}
+                    />
+                  ))}
+                  <label className="swatch-custom" title="Cor personalizada">
+                    <input
+                      type="color"
+                      value={activeStyle.fill.startsWith('#') ? activeStyle.fill : '#ffffff'}
+                      onChange={(e) => handleUpdate({ fill: e.target.value })}
+                    />
+                    <span className="swatch-custom-dot" style={{ backgroundColor: activeStyle.fill }} />
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Text color when text active */}
+        {/* Text color dropdown when text active */}
         {showTextProps && (
-          <div className="prop-group">
-            <span className="prop-label">Texto</span>
-            <div className="color-swatches">
-              {INK_COLORS.slice(0, 6).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`swatch-btn ${activeStyle.textColor.toLowerCase() === c.toLowerCase() ? 'active' : ''}`}
-                  style={{ backgroundColor: c }}
-                  onClick={() => handleUpdate({ textColor: c })}
-                  title={c}
-                />
-              ))}
-              <label className="swatch-custom" title="Cor de texto personalizada">
-                <input
-                  type="color"
-                  value={activeStyle.textColor.startsWith('#') ? activeStyle.textColor : '#1f2937'}
-                  onChange={(e) => handleUpdate({ textColor: e.target.value })}
-                />
-                <span className="swatch-custom-dot" style={{ backgroundColor: activeStyle.textColor }} />
-              </label>
-            </div>
+          <div className="prop-dropdown-wrapper">
+            <button
+              type="button"
+              className={`prop-dropdown-btn ${openMenu === 'text' ? 'active' : ''}`}
+              onClick={() => setOpenMenu(openMenu === 'text' ? null : 'text')}
+              title="Cor do texto"
+            >
+              <span className="swatch-preview-dot" style={{ backgroundColor: activeStyle.textColor }} />
+              <span className="prop-dropdown-label">Texto</span>
+              <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'text' ? 'open' : ''}`} />
+            </button>
+            {openMenu === 'text' && (
+              <div className="prop-popover-menu" role="menu">
+                <div className="color-swatches-grid">
+                  {INK_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`swatch-btn ${activeStyle.textColor.toLowerCase() === c.toLowerCase() ? 'active' : ''}`}
+                      style={{ backgroundColor: c }}
+                      onClick={() => {
+                        handleUpdate({ textColor: c });
+                        setOpenMenu(null);
+                      }}
+                      title={c}
+                    />
+                  ))}
+                  <label className="swatch-custom" title="Cor personalizada">
+                    <input
+                      type="color"
+                      value={activeStyle.textColor.startsWith('#') ? activeStyle.textColor : '#1f2937'}
+                      onChange={(e) => handleUpdate({ textColor: e.target.value })}
+                    />
+                    <span className="swatch-custom-dot" style={{ backgroundColor: activeStyle.textColor }} />
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

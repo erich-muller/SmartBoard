@@ -68,6 +68,7 @@ export const SHAPE_KINDS: { id: ShapeKind; label: string }[] = [
 export const SOLID_KINDS: { id: SolidKind; label: string }[] = [
   { id: 'prism', label: 'Prisma' },
   { id: 'pyramid', label: 'Pirâmide' },
+  { id: 'frustum', label: 'Tronco de Pirâmide' },
   { id: 'cylinder', label: 'Cilindro' },
   { id: 'cone', label: 'Cone' },
   { id: 'sphere', label: 'Esfera' },

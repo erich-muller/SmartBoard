@@ -176,3 +176,4 @@ export function recognizeShape(rawPoints: number[][]): RecognizedShape | null {
 
   return null;
 }
+

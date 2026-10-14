@@ -4,6 +4,7 @@ import type {
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
+import { finishActiveBezier } from '../tools/bezier';
 
 const HISTORY_LIMIT = 120;
 
@@ -115,6 +116,9 @@ export const useBoard = create<BoardState>()((set, get) => ({
 
   setTool: (tool) => {
     get().endEdit();
+    if (get().tool === 'bezier' && tool !== 'bezier') {
+      finishActiveBezier();
+    }
     set({
       tool,
       selectedIds: tool === 'select' || tool === 'text' ? get().selectedIds : [],

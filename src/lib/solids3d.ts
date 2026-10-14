@@ -6,162 +6,325 @@ export interface SolidPaths {
   hiddenLines: string[];
 }
 
+interface Point3D {
+  x: number;
+  y: number;
+  z: number;
+}
+
+function projectPoint(
+  p: Point3D,
+  cx: number,
+  cy: number,
+  radX: number,
+  radY: number,
+): Point & { z: number } {
+  // Rotate around Y by radX
+  const cosX = Math.cos(radX);
+  const sinX = Math.sin(radX);
+  const x1 = p.x * cosX + p.z * sinX;
+  const z1 = -p.x * sinX + p.z * cosX;
+
+  // Rotate around X by radY
+  const cosY = Math.cos(radY);
+  const sinY = Math.sin(radY);
+  const y2 = p.y * cosY - z1 * sinY;
+  const z2 = p.y * sinY + z1 * cosY;
+
+  return { x: cx + x1, y: cy - y2, z: z2 };
+}
+
+/** 2D cross product (Z component of face normal). > 0 means facing the camera */
+function faceNormalZ(pts: Point[]): number {
+  if (pts.length < 3) return 0;
+  return (
+    (pts[1].x - pts[0].x) * (pts[2].y - pts[0].y) -
+    (pts[1].y - pts[0].y) * (pts[2].x - pts[0].x)
+  );
+}
+
+function polygonToSvgPath(pts: Point[]): string {
+  if (!pts.length) return '';
+  return `M${pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L')} Z`;
+}
+
 export function computeSolidPaths(el: SolidElement): SolidPaths {
   const { w, h, solidKind, sides, tiltX = 15, tiltY = 25, showHiddenLines = true } = el;
   const radX = (tiltX * Math.PI) / 180;
   const radY = (Math.max(10, Math.min(80, tiltY)) * Math.PI) / 180;
 
   const cx = w / 2;
+  const cy = h / 2;
   const pad = 16;
-  const rx = Math.max(15, w * 0.42);
-  const ry = Math.max(8, rx * Math.sin(radY));
+  const rx = Math.max(20, w * 0.42);
+  const H = Math.max(30, h - pad * 2);
 
   const visibleFaces: string[] = [];
   const visibleLines: string[] = [];
   const hiddenLines: string[] = [];
 
-  const addLine = (p1: Point, p2: Point, isFront: boolean) => {
-    const d = `M${p1.x.toFixed(2)},${p1.y.toFixed(2)} L${p2.x.toFixed(2)},${p2.y.toFixed(2)}`;
-    if (isFront || !showHiddenLines) {
-      if (isFront) visibleLines.push(d);
+  // Edge map: edgeKey -> boolean (true if bordering any visible face)
+  const edgeVisibility = new Map<string, { p1: Point; p2: Point; visible: boolean }>();
+
+  const registerEdge = (p1: Point, p2: Point, isVisible: boolean) => {
+    const k1 = `${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
+    const k2 = `${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    const key = k1 < k2 ? `${k1}_${k2}` : `${k2}_${k1}`;
+    const existing = edgeVisibility.get(key);
+    if (existing) {
+      if (isVisible) existing.visible = true;
     } else {
-      hiddenLines.push(d);
+      edgeVisibility.set(key, { p1, p2, visible: isVisible });
     }
   };
 
   switch (solidKind) {
-    case 'prism': {
-      const topY = pad + ry;
-      const botY = h - pad - ry;
+    case 'pyramid': {
       const n = Math.max(3, sides || 4);
-      const topPts: Point[] = [];
-      const botPts: Point[] = [];
-      const isFrontVert: boolean[] = [];
+      const apex3D: Point3D = { x: 0, y: H / 2, z: 0 };
+      const apex = projectPoint(apex3D, cx, cy, radX, radY);
 
+      // Base vertices in counter-clockwise order
+      const basePts: Point[] = [];
       for (let i = 0; i < n; i++) {
-        const a = (i * 2 * Math.PI) / n + radX - Math.PI / 2;
-        const px = cx + rx * Math.cos(a);
-        const pyOffset = ry * Math.sin(a);
-        topPts.push({ x: px, y: topY + pyOffset });
-        botPts.push({ x: px, y: botY + pyOffset });
-        // Points with sin(a) >= -0.05 are facing the viewer
-        isFrontVert.push(Math.sin(a) >= -0.15);
+        const a = (i * 2 * Math.PI) / n + Math.PI / n;
+        const b3D: Point3D = { x: rx * Math.cos(a), y: -H / 2, z: rx * Math.sin(a) };
+        basePts.push(projectPoint(b3D, cx, cy, radX, radY));
       }
 
-      // Top face polygon
-      const topPath = `M${topPts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L')} Z`;
-      visibleFaces.push(topPath);
-      visibleLines.push(topPath);
-
-      // Bottom face edges
+      // Lateral triangular faces: (apex, basePts[i], basePts[next])
       for (let i = 0; i < n; i++) {
         const next = (i + 1) % n;
-        const edgeFront = isFrontVert[i] && isFrontVert[next];
-        addLine(botPts[i], botPts[next], edgeFront);
+        const face = [apex, basePts[i], basePts[next]];
+        const isVis = faceNormalZ(face) > 0;
+        if (isVis) {
+          visibleFaces.push(polygonToSvgPath(face));
+        }
+        registerEdge(apex, basePts[i], isVis);
+        registerEdge(apex, basePts[next], isVis);
+        registerEdge(basePts[i], basePts[next], isVis);
       }
 
-      // Vertical lateral edges
+      // Base face: polygon in reversed order (so normal points downwards)
+      const baseFace = [...basePts].reverse();
+      const isBaseVis = faceNormalZ(baseFace) > 0;
+      if (isBaseVis) {
+        visibleFaces.push(polygonToSvgPath(baseFace));
+      }
       for (let i = 0; i < n; i++) {
-        addLine(topPts[i], botPts[i], isFrontVert[i]);
+        const next = (i + 1) % n;
+        registerEdge(basePts[i], basePts[next], isBaseVis);
+      }
+
+      // Collect edges into visible and hidden
+      for (const { p1, p2, visible } of edgeVisibility.values()) {
+        const d = `M${p1.x.toFixed(2)},${p1.y.toFixed(2)} L${p2.x.toFixed(2)},${p2.y.toFixed(2)}`;
+        if (visible) {
+          visibleLines.push(d);
+        } else if (showHiddenLines) {
+          hiddenLines.push(d);
+        }
       }
       break;
     }
 
-    case 'pyramid': {
-      const apex: Point = { x: cx, y: pad };
-      const botY = h - pad - ry;
+    case 'frustum': {
+      // Truncated Pyramid (Tronco de Pirâmide)
       const n = Math.max(3, sides || 4);
-      const botPts: Point[] = [];
-      const isFrontVert: boolean[] = [];
+      const rTop = rx * 0.52;
 
+      const topPts: Point[] = [];
+      const botPts: Point[] = [];
       for (let i = 0; i < n; i++) {
-        const a = (i * 2 * Math.PI) / n + radX - Math.PI / 2;
-        botPts.push({ x: cx + rx * Math.cos(a), y: botY + ry * Math.sin(a) });
-        isFrontVert.push(Math.sin(a) >= -0.15);
+        const a = (i * 2 * Math.PI) / n + Math.PI / n;
+        const t3D: Point3D = { x: rTop * Math.cos(a), y: H / 2, z: rTop * Math.sin(a) };
+        const b3D: Point3D = { x: rx * Math.cos(a), y: -H / 2, z: rx * Math.sin(a) };
+        topPts.push(projectPoint(t3D, cx, cy, radX, radY));
+        botPts.push(projectPoint(b3D, cx, cy, radX, radY));
       }
 
-      // Bottom base edges
+      // Top base face
+      const isTopVis = faceNormalZ(topPts) > 0;
+      if (isTopVis) {
+        visibleFaces.push(polygonToSvgPath(topPts));
+      }
+      for (let i = 0; i < n; i++) {
+        registerEdge(topPts[i], topPts[(i + 1) % n], isTopVis);
+      }
+
+      // Lateral trapezoidal faces: (topPts[i], botPts[i], botPts[next], topPts[next])
       for (let i = 0; i < n; i++) {
         const next = (i + 1) % n;
-        const edgeFront = isFrontVert[i] && isFrontVert[next];
-        addLine(botPts[i], botPts[next], edgeFront);
+        const face = [topPts[i], botPts[i], botPts[next], topPts[next]];
+        const isVis = faceNormalZ([topPts[i], botPts[i], botPts[next]]) > 0;
+        if (isVis) {
+          visibleFaces.push(polygonToSvgPath(face));
+        }
+        registerEdge(topPts[i], botPts[i], isVis);
+        registerEdge(topPts[next], botPts[next], isVis);
+        registerEdge(topPts[i], topPts[next], isVis);
+        registerEdge(botPts[i], botPts[next], isVis);
       }
 
-      // Lateral edges to apex
+      // Bottom base face (reversed)
+      const botFace = [...botPts].reverse();
+      const isBotVis = faceNormalZ(botFace) > 0;
+      if (isBotVis) {
+        visibleFaces.push(polygonToSvgPath(botFace));
+      }
       for (let i = 0; i < n; i++) {
-        addLine(apex, botPts[i], isFrontVert[i]);
+        registerEdge(botPts[i], botPts[(i + 1) % n], isBotVis);
+      }
+
+      for (const { p1, p2, visible } of edgeVisibility.values()) {
+        const d = `M${p1.x.toFixed(2)},${p1.y.toFixed(2)} L${p2.x.toFixed(2)},${p2.y.toFixed(2)}`;
+        if (visible) {
+          visibleLines.push(d);
+        } else if (showHiddenLines) {
+          hiddenLines.push(d);
+        }
+      }
+      break;
+    }
+
+    case 'prism': {
+      const n = Math.max(3, sides || 4);
+      const topPts: Point[] = [];
+      const botPts: Point[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i * 2 * Math.PI) / n + Math.PI / n;
+        const t3D: Point3D = { x: rx * Math.cos(a), y: H / 2, z: rx * Math.sin(a) };
+        const b3D: Point3D = { x: rx * Math.cos(a), y: -H / 2, z: rx * Math.sin(a) };
+        topPts.push(projectPoint(t3D, cx, cy, radX, radY));
+        botPts.push(projectPoint(b3D, cx, cy, radX, radY));
+      }
+
+      // Top face
+      const isTopVis = faceNormalZ(topPts) > 0;
+      if (isTopVis) {
+        visibleFaces.push(polygonToSvgPath(topPts));
+      }
+      for (let i = 0; i < n; i++) {
+        registerEdge(topPts[i], topPts[(i + 1) % n], isTopVis);
+      }
+
+      // Lateral faces: (topPts[i], botPts[i], botPts[next], topPts[next])
+      for (let i = 0; i < n; i++) {
+        const next = (i + 1) % n;
+        const face = [topPts[i], botPts[i], botPts[next], topPts[next]];
+        const isVis = faceNormalZ([topPts[i], botPts[i], botPts[next]]) > 0;
+        if (isVis) {
+          visibleFaces.push(polygonToSvgPath(face));
+        }
+        registerEdge(topPts[i], botPts[i], isVis);
+        registerEdge(topPts[next], botPts[next], isVis);
+        registerEdge(topPts[i], topPts[next], isVis);
+        registerEdge(botPts[i], botPts[next], isVis);
+      }
+
+      // Bottom face
+      const botFace = [...botPts].reverse();
+      const isBotVis = faceNormalZ(botFace) > 0;
+      if (isBotVis) {
+        visibleFaces.push(polygonToSvgPath(botFace));
+      }
+      for (let i = 0; i < n; i++) {
+        registerEdge(botPts[i], botPts[(i + 1) % n], isBotVis);
+      }
+
+      for (const { p1, p2, visible } of edgeVisibility.values()) {
+        const d = `M${p1.x.toFixed(2)},${p1.y.toFixed(2)} L${p2.x.toFixed(2)},${p2.y.toFixed(2)}`;
+        if (visible) {
+          visibleLines.push(d);
+        } else if (showHiddenLines) {
+          hiddenLines.push(d);
+        }
       }
       break;
     }
 
     case 'cylinder': {
+      const ry = Math.max(8, rx * Math.sin(radY));
       const topY = pad + ry;
       const botY = h - pad - ry;
 
-      // Top ellipse is fully visible
-      visibleFaces.push(
-        `M${(cx - rx).toFixed(2)},${topY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 1,0 ${(cx + rx).toFixed(2)},${topY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 1,0 ${(cx - rx).toFixed(2)},${topY.toFixed(2)} Z`,
-      );
-      visibleLines.push(
-        `M${(cx - rx).toFixed(2)},${topY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 1,0 ${(cx + rx).toFixed(2)},${topY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 1,0 ${(cx - rx).toFixed(2)},${topY.toFixed(2)}`,
-      );
+      // Lateral body path (filled)
+      const bodyPath = `M ${(cx - rx).toFixed(2)},${topY.toFixed(2)}
+        L ${(cx - rx).toFixed(2)},${botY.toFixed(2)}
+        A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,0 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}
+        L ${(cx + rx).toFixed(2)},${topY.toFixed(2)}
+        A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,1 ${(cx - rx).toFixed(2)},${topY.toFixed(2)} Z`;
+      visibleFaces.push(bodyPath);
+
+      // Top ellipse (filled)
+      const topEllipse = `M ${(cx - rx).toFixed(2)},${topY.toFixed(2)}
+        A ${rx.toFixed(2)},${ry.toFixed(2)} 0 1,0 ${(cx + rx).toFixed(2)},${topY.toFixed(2)}
+        A ${rx.toFixed(2)},${ry.toFixed(2)} 0 1,0 ${(cx - rx).toFixed(2)},${topY.toFixed(2)} Z`;
+      visibleFaces.push(topEllipse);
+      visibleLines.push(topEllipse);
 
       // Bottom ellipse: front arc visible, back arc hidden
       visibleLines.push(
-        `M${(cx - rx).toFixed(2)},${botY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 0,0 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
+        `M ${(cx - rx).toFixed(2)},${botY.toFixed(2)} A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,0 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
       );
       if (showHiddenLines) {
         hiddenLines.push(
-          `M${(cx - rx).toFixed(2)},${botY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 0,1 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
+          `M ${(cx - rx).toFixed(2)},${botY.toFixed(2)} A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,1 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
         );
       }
 
-      // Left & right tangent lines
-      visibleLines.push(`M${(cx - rx).toFixed(2)},${topY.toFixed(2)} L${(cx - rx).toFixed(2)},${botY.toFixed(2)}`);
-      visibleLines.push(`M${(cx + rx).toFixed(2)},${topY.toFixed(2)} L${(cx + rx).toFixed(2)},${botY.toFixed(2)}`);
+      // Lateral tangents
+      visibleLines.push(`M ${(cx - rx).toFixed(2)},${topY.toFixed(2)} L ${(cx - rx).toFixed(2)},${botY.toFixed(2)}`);
+      visibleLines.push(`M ${(cx + rx).toFixed(2)},${topY.toFixed(2)} L ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`);
       break;
     }
 
     case 'cone': {
+      const ry = Math.max(8, rx * Math.sin(radY));
       const apex: Point = { x: cx, y: pad };
       const botY = h - pad - ry;
 
+      // Lateral body path (filled)
+      const bodyPath = `M ${apex.x.toFixed(2)},${apex.y.toFixed(2)}
+        L ${(cx - rx).toFixed(2)},${botY.toFixed(2)}
+        A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,0 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}
+        L ${apex.x.toFixed(2)},${apex.y.toFixed(2)} Z`;
+      visibleFaces.push(bodyPath);
+
       // Bottom ellipse: front arc visible, back arc hidden
       visibleLines.push(
-        `M${(cx - rx).toFixed(2)},${botY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 0,0 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
+        `M ${(cx - rx).toFixed(2)},${botY.toFixed(2)} A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,0 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
       );
       if (showHiddenLines) {
         hiddenLines.push(
-          `M${(cx - rx).toFixed(2)},${botY.toFixed(2)} A${rx.toFixed(2)},${ry.toFixed(2)} 0 0,1 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
+          `M ${(cx - rx).toFixed(2)},${botY.toFixed(2)} A ${rx.toFixed(2)},${ry.toFixed(2)} 0 0,1 ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`,
         );
       }
 
-      // Lateral tangent lines from apex to base equator
-      visibleLines.push(`M${apex.x.toFixed(2)},${apex.y.toFixed(2)} L${(cx - rx).toFixed(2)},${botY.toFixed(2)}`);
-      visibleLines.push(`M${apex.x.toFixed(2)},${apex.y.toFixed(2)} L${(cx + rx).toFixed(2)},${botY.toFixed(2)}`);
+      // Lateral tangents to apex
+      visibleLines.push(`M ${apex.x.toFixed(2)},${apex.y.toFixed(2)} L ${(cx - rx).toFixed(2)},${botY.toFixed(2)}`);
+      visibleLines.push(`M ${apex.x.toFixed(2)},${apex.y.toFixed(2)} L ${(cx + rx).toFixed(2)},${botY.toFixed(2)}`);
       break;
     }
 
     case 'sphere': {
       const r = Math.min(w, h) * 0.44;
-      const cy = h / 2;
       const eqRy = r * Math.sin(radY);
 
-      // Main circle contour
-      visibleFaces.push(
-        `M${(cx - r).toFixed(2)},${cy.toFixed(2)} A${r.toFixed(2)},${r.toFixed(2)} 0 1,0 ${(cx + r).toFixed(2)},${cy.toFixed(2)} A${r.toFixed(2)},${r.toFixed(2)} 0 1,0 ${(cx - r).toFixed(2)},${cy.toFixed(2)} Z`,
-      );
-      visibleLines.push(
-        `M${(cx - r).toFixed(2)},${cy.toFixed(2)} A${r.toFixed(2)},${r.toFixed(2)} 0 1,0 ${(cx + r).toFixed(2)},${cy.toFixed(2)} A${r.toFixed(2)},${r.toFixed(2)} 0 1,0 ${(cx - r).toFixed(2)},${cy.toFixed(2)}`,
-      );
+      // Main circle contour (filled)
+      const sphereCircle = `M ${(cx - r).toFixed(2)},${cy.toFixed(2)}
+        A ${r.toFixed(2)},${r.toFixed(2)} 0 1,0 ${(cx + r).toFixed(2)},${cy.toFixed(2)}
+        A ${r.toFixed(2)},${r.toFixed(2)} 0 1,0 ${(cx - r).toFixed(2)},${cy.toFixed(2)} Z`;
+      visibleFaces.push(sphereCircle);
+      visibleLines.push(sphereCircle);
 
       // Equator: front arc visible, back arc hidden
       visibleLines.push(
-        `M${(cx - r).toFixed(2)},${cy.toFixed(2)} A${r.toFixed(2)},${eqRy.toFixed(2)} 0 0,0 ${(cx + r).toFixed(2)},${cy.toFixed(2)}`,
+        `M ${(cx - r).toFixed(2)},${cy.toFixed(2)} A ${r.toFixed(2)},${eqRy.toFixed(2)} 0 0,0 ${(cx + r).toFixed(2)},${cy.toFixed(2)}`,
       );
       if (showHiddenLines) {
         hiddenLines.push(
-          `M${(cx - r).toFixed(2)},${cy.toFixed(2)} A${r.toFixed(2)},${eqRy.toFixed(2)} 0 0,1 ${(cx + r).toFixed(2)},${cy.toFixed(2)}`,
+          `M ${(cx - r).toFixed(2)},${cy.toFixed(2)} A ${r.toFixed(2)},${eqRy.toFixed(2)} 0 0,1 ${(cx + r).toFixed(2)},${cy.toFixed(2)}`,
         );
       }
       break;
@@ -170,4 +333,3 @@ export function computeSolidPaths(el: SolidElement): SolidPaths {
 
   return { visibleFaces, visibleLines, hiddenLines };
 }
-

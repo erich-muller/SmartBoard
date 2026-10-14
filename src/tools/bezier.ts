@@ -78,6 +78,14 @@ export const bezierTool: ToolHandler = {
         commitBezier(currentNodes, true);
         return;
       }
+
+      // If clicking very close to the last node (double click / finish open path)
+      const last = currentNodes[currentNodes.length - 1];
+      const distToLast = Math.hypot(p.x - last.x, p.y - last.y);
+      if (distToLast < 14 / ctx.zoom()) {
+        commitBezier(currentNodes, false);
+        return;
+      }
     }
 
     const newNode: BezierNode = { x: p.x, y: p.y };
@@ -140,6 +148,17 @@ export function finishActiveBezier() {
     commitBezier(currentNodes, false);
   } else {
     currentNodes = [];
+    draggingHandle = false;
     useBoard.getState().setDraft(null);
   }
+}
+
+export function cancelActiveBezier() {
+  currentNodes = [];
+  draggingHandle = false;
+  useBoard.getState().setDraft(null);
+}
+
+export function hasActiveBezier(): boolean {
+  return currentNodes.length > 0;
 }

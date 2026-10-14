@@ -1089,6 +1089,141 @@ html, body, #root {
   border-color: var(--primary);
 }
 
+/* Properties Bar Dropdowns */
+.prop-dropdown-wrapper {
+  position: relative;
+}
+
+.prop-dropdown-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  border-radius: var(--radius-full);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.prop-dropdown-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.prop-dropdown-btn.active {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.prop-dropdown-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.prop-dropdown-chevron {
+  transition: transform 0.18s ease;
+  color: var(--text-muted);
+}
+
+.prop-dropdown-chevron.open {
+  transform: rotate(180deg);
+}
+
+.swatch-preview-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.swatch-preview-dot.transparent {
+  background:
+    linear-gradient(45deg, #ccc 25%, transparent 25%),
+    linear-gradient(-45deg, #ccc 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ccc 75%),
+    linear-gradient(-45deg, transparent 75%, #ccc 75%);
+  background-size: 6px 6px;
+  background-position: 0 0, 0 3px, 3px -3px, -3px 0px;
+  background-color: #fff;
+  position: relative;
+}
+
+.swatch-preview-dot.transparent::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #ef4444;
+  transform: rotate(-45deg);
+}
+
+.prop-popover-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-surface-translucent);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 8px;
+  box-shadow: var(--shadow-lg);
+  z-index: 60;
+}
+
+.color-swatches-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  place-items: center;
+  min-width: 130px;
+}
+
+.prop-popover-menu.select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+}
+
+.prop-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.prop-menu-item:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.prop-menu-item.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
 .properties-advanced-panel {
   background: var(--bg-surface-translucent);
   backdrop-filter: blur(14px);

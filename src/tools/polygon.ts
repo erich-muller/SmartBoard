@@ -106,3 +106,4 @@ export const polygonTool: ToolHandler = {
     currentId = null;
   },
 };
+

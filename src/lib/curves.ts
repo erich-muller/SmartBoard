@@ -63,3 +63,4 @@ export function polygonPointsToPath(points: Point[]): string {
   if (points.length < 2) return '';
   return `M${points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L')} Z`;
 }
+

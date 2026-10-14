@@ -89,7 +89,7 @@ export interface PolygonElement extends BaseElement {
   isRegular?: boolean;
 }
 
-export type SolidKind = 'prism' | 'pyramid' | 'cylinder' | 'cone' | 'sphere';
+export type SolidKind = 'prism' | 'pyramid' | 'frustum' | 'cylinder' | 'cone' | 'sphere';
 
 export interface SolidElement extends BaseElement {
   type: 'solid';

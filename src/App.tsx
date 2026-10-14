@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useBoard } from './store/board';
+import { useBoard, selectPage } from './store/board';
 import { initPersistence } from './store/persistence';
 import { Board } from './canvas/Board';
 import { Header } from './components/Header';
@@ -9,6 +9,7 @@ import { PageModal } from './components/PageModal';
 import { EmbedModal } from './components/EmbedModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { boardApi } from './canvas/insert';
+import { finishActiveBezier, cancelActiveBezier } from './tools/bezier';
 
 export function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -72,6 +73,45 @@ export function App() {
 
       // If user is typing in a text field, do not hijack single letter shortcuts
       if (isInput || editingId) return;
+
+      // Enter key: edit selected text OR finish active bezier
+      if (e.key === 'Enter') {
+        const s = useBoard.getState();
+        if (s.tool === 'bezier') {
+          e.preventDefault();
+          finishActiveBezier();
+          return;
+        }
+        if (selectedIds.length === 1) {
+          const page = selectPage(s);
+          const selEl = page.elements.find((x) => x.id === selectedIds[0]);
+          if (selEl?.type === 'text') {
+            e.preventDefault();
+            s.beginEdit(selEl.id);
+            return;
+          }
+        }
+      }
+
+      // Escape key: cancel bezier OR exit vertex editing OR clear selection
+      if (e.key === 'Escape') {
+        const s = useBoard.getState();
+        if (s.tool === 'bezier') {
+          e.preventDefault();
+          cancelActiveBezier();
+          return;
+        }
+        if (s.vertexEditId) {
+          e.preventDefault();
+          s.setVertexEditId(null);
+          return;
+        }
+        if (selectedIds.length > 0) {
+          e.preventDefault();
+          s.setSelection([]);
+          return;
+        }
+      }
 
       // Delete elements
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length > 0) {

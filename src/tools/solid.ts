@@ -105,3 +105,4 @@ export const solidTool: ToolHandler = {
     currentId = null;
   },
 };
+

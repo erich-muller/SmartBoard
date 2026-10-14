@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useBoard } from '../store/board';
 import type { ShapeKind, SolidKind } from '../model/types';
-import { SHAPE_KINDS, SOLID_KINDS } from '../model/defaults';
+import { SOLID_KINDS } from '../model/defaults';
 import { pickImageFile } from '../canvas/insert';
 
 const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
@@ -37,9 +37,20 @@ const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
   'double-arrow': MoveHorizontal,
 };
 
+const ALL_SHAPE_ITEMS: { id: ShapeKind | 'polygon'; label: string; icon: typeof Square }[] = [
+  { id: 'rect', label: 'Retângulo', icon: Square },
+  { id: 'ellipse', label: 'Círculo', icon: Circle },
+  { id: 'triangle', label: 'Triângulo', icon: Triangle },
+  { id: 'polygon', label: 'Polígono', icon: Hexagon },
+  { id: 'line', label: 'Linha', icon: Minus },
+  { id: 'arrow', label: 'Seta', icon: ArrowRight },
+  { id: 'double-arrow', label: 'Seta dupla', icon: MoveHorizontal },
+];
+
 const SOLID_ICONS: Record<SolidKind, typeof Box> = {
   prism: Box,
   pyramid: Pyramid,
+  frustum: Pyramid,
   cylinder: Cylinder,
   cone: Cone,
   sphere: CircleDot,
@@ -73,7 +84,8 @@ export function Toolbar() {
     return () => window.removeEventListener('mousedown', handler);
   }, []);
 
-  const ActiveShapeIcon = SHAPE_ICONS[shapeKind] || Square;
+  const isShapeActive = currentTool === 'shape' || currentTool === 'polygon';
+  const ActiveShapeIcon = currentTool === 'polygon' ? Hexagon : (SHAPE_ICONS[shapeKind] || Square);
   const ActiveSolidIcon = SOLID_ICONS[solidKind] || Box;
 
   return (
@@ -143,19 +155,19 @@ export function Toolbar() {
 
         <div className="toolbar-divider" />
 
-        {/* Shape with Popover */}
+        {/* Shape with Popover (including Polygon) */}
         <div className="shape-tool-wrapper" ref={shapeMenuRef}>
           <button
             type="button"
-            className={`tool-btn shape-trigger ${currentTool === 'shape' ? 'active' : ''}`}
+            className={`tool-btn shape-trigger ${isShapeActive ? 'active' : ''}`}
             onClick={() => {
-              if (currentTool === 'shape') {
+              if (isShapeActive) {
                 setShapeMenuOpen(!shapeMenuOpen);
               } else {
                 setTool('shape');
               }
             }}
-            title="Formas geométricas (R)"
+            title="Formas geométricas & Polígonos (R)"
             aria-label="Formas geométricas"
           >
             <ActiveShapeIcon size={20} />
@@ -165,22 +177,30 @@ export function Toolbar() {
           {shapeMenuOpen && (
             <div className="shape-dropdown" role="menu">
               <div className="shape-dropdown-grid">
-                {SHAPE_KINDS.map((sk) => {
-                  const Icon = SHAPE_ICONS[sk.id];
+                {ALL_SHAPE_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isSelected =
+                    item.id === 'polygon'
+                      ? currentTool === 'polygon'
+                      : currentTool === 'shape' && shapeKind === item.id;
                   return (
                     <button
-                      key={sk.id}
+                      key={item.id}
                       type="button"
-                      className={`shape-opt-btn ${shapeKind === sk.id ? 'active' : ''}`}
+                      className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
                       onClick={() => {
-                        setShapeKind(sk.id);
-                        setTool('shape');
+                        if (item.id === 'polygon') {
+                          setTool('polygon');
+                        } else {
+                          setShapeKind(item.id);
+                          setTool('shape');
+                        }
                         setShapeMenuOpen(false);
                       }}
-                      title={sk.label}
+                      title={item.label}
                     >
                       <Icon size={18} />
-                      <span className="shape-opt-label">{sk.label}</span>
+                      <span className="shape-opt-label">{item.label}</span>
                     </button>
                   );
                 })}
@@ -188,6 +208,7 @@ export function Toolbar() {
             </div>
           )}
         </div>
+
         {/* Bezier Tool */}
         <button
           type="button"
@@ -198,18 +219,6 @@ export function Toolbar() {
         >
           <Spline size={20} />
           <span className="tool-shortcut">B</span>
-        </button>
-
-        {/* Polygon Tool */}
-        <button
-          type="button"
-          className={`tool-btn ${currentTool === 'polygon' ? 'active' : ''}`}
-          onClick={() => setTool('polygon')}
-          title="Polígonos regulares (N)"
-          aria-label="Polígono regular"
-        >
-          <Hexagon size={20} />
-          <span className="tool-shortcut">N</span>
         </button>
 
         {/* 3D Solids with Popover */}
