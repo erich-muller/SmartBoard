@@ -41,9 +41,7 @@ export function CircuitsModal({ isOpen, onClose }: CircuitsModalProps) {
   const [simR2, setSimR2] = useState<number>(6); // Ω
   const [simSwitchOpen, setSimSwitchOpen] = useState<boolean>(false); // false = closed, true = open
 
-  if (!isOpen) return null;
-
-  // Simulator electrical calculations
+  // Simulator electrical calculations (must be declared before any conditional return)
   const simCalculations = useMemo(() => {
     if (simSwitchOpen) {
       return { req: 0, current: 0, power: 0, isFlowing: false };
@@ -61,6 +59,8 @@ export function CircuitsModal({ isOpen, onClose }: CircuitsModalProps) {
     const power = simVoltage * current;
     return { req, current, power, isFlowing: true };
   }, [simSwitchOpen, topology, simVoltage, simR1, simR2]);
+
+  if (!isOpen) return null;
 
   // --- Discrete Component SVG Generator ---
   const renderSingleComponentSvg = (): { svg: string; w: number; h: number } => {

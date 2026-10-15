@@ -24,9 +24,7 @@ export function OpticsModal({ isOpen, onClose }: OpticsModalProps) {
   const [discreteKind, setDiscreteKind] = useState<DiscreteKind>('mirror-concave');
   const [discreteLength, setDiscreteLength] = useState<number>(200);
 
-  if (!isOpen) return null;
-
-  // Real-time Gauss Equation & Image Classification
+  // Real-time Gauss Equation & Image Classification (declared before any conditional return)
   const opticsCalc = useMemo(() => {
     const f =
       device === 'concave-mirror' || device === 'converging-lens'
@@ -92,6 +90,8 @@ export function OpticsModal({ isOpen, onClose }: OpticsModalProps) {
       summary: `Imagem ${nature}, ${orientation} e ${size}${posDesc ? ` (Objeto ${posDesc})` : ''}`,
     };
   }, [device, objectP, objectH, focalLength]);
+
+  if (!isOpen) return null;
 
   // SVG Renderer for Interactive Bench
   const renderBenchSvg = (): string => {
