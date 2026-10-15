@@ -203,3 +203,4 @@ export function getBlock(el: ChemicalElement): 's' | 'p' | 'd' | 'f' {
   if (el.group >= 13) return 'p';
   return 'd';
 }
+

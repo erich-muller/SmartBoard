@@ -17,6 +17,11 @@ export type DialogId =
   | 'organic'
   | 'glassware'
   | 'molar-mass'
+  | 'physics-mechanics'
+  | 'physics-circuits'
+  | 'physics-optics'
+  | 'physics-waves'
+  | 'physics-calculator'
   | null;
 
 export type Draft =

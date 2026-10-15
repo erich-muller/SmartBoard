@@ -370,3 +370,4 @@ export function PeriodicTableModal({ isOpen, onClose }: PeriodicTableModalProps)
     </div>
   );
 }
+

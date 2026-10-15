@@ -4603,3 +4603,393 @@ kbd {
   padding: 2px 6px;
   border-radius: 4px;
 }
+
+/* ==========================================================================
+   PHYSICS ENVIRONMENT SUITE
+   ========================================================================== */
+
+/* Toolbar Physics Button Accent */
+.tool-btn.phys-tool-btn:hover {
+  color: #0284c7;
+}
+
+.tool-btn.phys-tool-btn.active {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+/* Mechanics Modal */
+.mechanics-modal {
+  max-width: 980px;
+  height: 88vh;
+}
+
+.mechanics-modal-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.mechanics-left-col {
+  width: 290px;
+  min-width: 290px;
+  padding: 20px;
+  border-right: 1px solid var(--border-color);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.mechanics-right-col {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #ffffff;
+}
+
+.mechanics-grid-types {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.apparatus-btn {
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+}
+
+.apparatus-btn:hover {
+  background: #f1f5f9;
+}
+
+.apparatus-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+.mechanics-options-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.input-row-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mini-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.chem-text-input.mini {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.incline-angle-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.angle-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+}
+
+.angle-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+.mechanics-svg-preview {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mechanics-svg-preview svg {
+  max-width: 100%;
+  height: auto;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  border-radius: 8px;
+}
+
+/* Circuits Modal */
+.circuits-modal {
+  max-width: 1000px;
+  height: 88vh;
+}
+
+.circuits-modal-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.circuits-left-col {
+  width: 300px;
+  min-width: 300px;
+  padding: 20px;
+  border-right: 1px solid var(--border-color);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.circuits-grid-types {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.circuits-right-col {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #ffffff;
+}
+
+/* Optics Modal */
+.optics-modal {
+  max-width: 980px;
+  height: 88vh;
+}
+
+/* Waves Modal */
+.waves-modal {
+  max-width: 960px;
+  height: 88vh;
+}
+
+/* Physics Formulas & Calculator Modal */
+.physics-calc-modal {
+  max-width: 1020px;
+  height: 90vh;
+}
+
+.physics-calc-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.physics-calc-left-col {
+  width: 280px;
+  min-width: 280px;
+  padding: 16px;
+  border-right: 1px solid var(--border-color);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.physics-topics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.topic-select-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s;
+}
+
+.topic-select-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.topic-select-btn.active {
+  background: #f0fdf4;
+  border-color: #16a34a;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.15);
+}
+
+.topic-btn-title {
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.topic-btn-cat {
+  font-size: 10px;
+  font-weight: 600;
+  color: #16a34a;
+}
+
+.physics-calc-right-col {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.physics-formula-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  background: #f8fafc;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.formula-cat-pill {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #16a34a;
+  background: #dcfce7;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.formula-topic-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 4px;
+}
+
+.formula-math-render {
+  background: #ffffff;
+  padding: 4px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.physics-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.calc-input-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calc-input-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.calc-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.calc-input-wrap input {
+  padding-right: 48px;
+}
+
+.calc-input-unit {
+  position: absolute;
+  right: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.physics-resolution-card {
+  padding: 16px;
+  background: #fafafa;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resolution-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.resolution-steps {
+  margin-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.resolution-result-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  background: #ecfdf5;
+  border-radius: var(--radius-sm);
+  border: 1px solid #86efac;
+  color: #15803d;
+  font-weight: 700;
+}
+
+.result-math {
+  font-size: 16px;
+}
