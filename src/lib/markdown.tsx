@@ -5,6 +5,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeHighlight from 'rehype-highlight';
 import 'katex/dist/katex.min.css';
+import 'katex/contrib/mhchem';
 
 export const ALERT_TITLES: Record<string, string> = {
   NOTE: 'Nota',

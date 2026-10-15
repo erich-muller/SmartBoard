@@ -8,7 +8,16 @@ import { finishActiveBezier } from '../tools/bezier';
 
 const HISTORY_LIMIT = 120;
 
-export type DialogId = 'page' | 'embed' | null;
+export type DialogId =
+  | 'page'
+  | 'embed'
+  | 'periodic-table'
+  | 'atom-model'
+  | 'reactions'
+  | 'organic'
+  | 'glassware'
+  | 'molar-mass'
+  | null;
 
 export type Draft =
   | { kind: 'stroke'; points: number[][]; style: Style; thinning: number; simulatePressure: boolean }

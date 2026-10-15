@@ -28,6 +28,11 @@ import {
   Ruler as RulerIcon,
   Compass as CompassIcon,
   Crosshair,
+  Grid3X3,
+  Atom,
+  FlaskConical,
+  Scale,
+  Flame,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
 import type { ShapeKind, SolidKind } from '../model/types';
@@ -91,6 +96,8 @@ const SELECT_ITEMS: { id: 'select' | 'lasso' | 'hand'; label: string; icon: type
 
 export function Toolbar() {
   const currentTool = useBoard((s) => s.tool);
+  const discipline = useBoard((s) => s.discipline);
+  const dialog = useBoard((s) => s.dialog);
   const shapeKind = useBoard((s) => s.shapeKind);
   const solidKind = useBoard((s) => s.solidKind);
   const setTool = useBoard((s) => s.setTool);
@@ -371,114 +378,187 @@ export function Toolbar() {
 
         <div className="toolbar-divider" />
 
-        {/* 7. Geometric Construction Instruments (Régua, Transferidor, Compasso) */}
-        <div className="shape-tool-wrapper" ref={instMenuRef}>
-          <button
-            type="button"
-            className={`tool-btn shape-trigger ${hasActiveInstrument ? 'active' : ''}`}
-            onClick={() => setInstMenuOpen(!instMenuOpen)}
-            title="Instrumentos de Geometria (Régua, Transferidor, Compasso)"
-            aria-label="Instrumentos de Geometria"
-          >
-            <RulerIcon size={20} />
-            <ChevronUp size={12} className={`shape-chevron ${instMenuOpen ? 'open' : ''}`} />
-          </button>
+        {/* 7. DISCIPLINE SPECIFIC TOOLS */}
+        {discipline === 'chemistry' ? (
+          <>
+            {/* Tabela Periódica */}
+            <button
+              type="button"
+              className={`tool-btn chem-tool-btn ${dialog === 'periodic-table' ? 'active' : ''}`}
+              onClick={() => setDialog(dialog === 'periodic-table' ? null : 'periodic-table')}
+              title="Tabela Periódica Completa (118 Elementos)"
+              aria-label="Tabela Periódica"
+            >
+              <Grid3X3 size={20} />
+            </button>
 
-          {instMenuOpen && (
-            <div className="shape-dropdown" role="menu" style={{ minWidth: '230px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <button
-                    type="button"
-                    className={`shape-opt-btn ${instruments.ruler.active ? 'active' : ''}`}
-                    style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
-                    onClick={() => toggleInstrument('ruler', boardApi.viewportCenter())}
-                  >
-                    <RulerIcon size={18} />
-                    <span className="shape-opt-label">Régua Graduada</span>
-                  </button>
-                  {instruments.ruler.active && (
-                    <button
-                      type="button"
-                      className="prop-icon-btn"
-                      style={{ padding: '6px' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        centerInstrument('ruler', boardApi.viewportCenter());
-                      }}
-                      title="Trazer régua para a tela atual"
-                    >
-                      <Crosshair size={14} />
-                    </button>
-                  )}
-                </div>
+            {/* Modelo Atômico */}
+            <button
+              type="button"
+              className={`tool-btn chem-tool-btn ${dialog === 'atom-model' ? 'active' : ''}`}
+              onClick={() => setDialog(dialog === 'atom-model' ? null : 'atom-model')}
+              title="Simulador de Modelos Atômicos (Bohr)"
+              aria-label="Modelo Atômico"
+            >
+              <Atom size={20} />
+            </button>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <button
-                    type="button"
-                    className={`shape-opt-btn ${instruments.protractor.active ? 'active' : ''}`}
-                    style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
-                    onClick={() => toggleInstrument('protractor', boardApi.viewportCenter())}
-                  >
-                    <CircleDot size={18} />
-                    <span className="shape-opt-label">Transferidor 180°</span>
-                  </button>
-                  {instruments.protractor.active && (
-                    <button
-                      type="button"
-                      className="prop-icon-btn"
-                      style={{ padding: '6px' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        centerInstrument('protractor', boardApi.viewportCenter());
-                      }}
-                      title="Trazer transferidor para a tela atual"
-                    >
-                      <Crosshair size={14} />
-                    </button>
-                  )}
-                </div>
+            {/* Fórmulas & Reações Químicas */}
+            <button
+              type="button"
+              className={`tool-btn chem-tool-btn ${dialog === 'reactions' ? 'active' : ''}`}
+              onClick={() => setDialog(dialog === 'reactions' ? null : 'reactions')}
+              title="Fórmulas & Reações Químicas (KaTeX mhchem)"
+              aria-label="Reações Químicas"
+            >
+              <Flame size={20} />
+            </button>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <button
-                    type="button"
-                    className={`shape-opt-btn ${instruments.compass.active ? 'active' : ''}`}
-                    style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
-                    onClick={() => toggleInstrument('compass', boardApi.viewportCenter())}
-                  >
-                    <CompassIcon size={18} />
-                    <span className="shape-opt-label">Compasso de Traçado</span>
-                  </button>
-                  {instruments.compass.active && (
-                    <button
-                      type="button"
-                      className="prop-icon-btn"
-                      style={{ padding: '6px' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        centerInstrument('compass', boardApi.viewportCenter());
-                      }}
-                      title="Trazer compasso para a tela atual"
-                    >
-                      <Crosshair size={14} />
-                    </button>
-                  )}
+            {/* Química Orgânica */}
+            <button
+              type="button"
+              className={`tool-btn chem-tool-btn ${dialog === 'organic' ? 'active' : ''}`}
+              onClick={() => setDialog(dialog === 'organic' ? null : 'organic')}
+              title="Renderizador de Compostos & Estruturas Orgânicas"
+              aria-label="Química Orgânica"
+            >
+              <Hexagon size={20} />
+            </button>
+
+            {/* Vidrarias de Laboratório */}
+            <button
+              type="button"
+              className={`tool-btn chem-tool-btn ${dialog === 'glassware' ? 'active' : ''}`}
+              onClick={() => setDialog(dialog === 'glassware' ? null : 'glassware')}
+              title="Vidrarias de Laboratório & Soluções"
+              aria-label="Vidrarias de Laboratório"
+            >
+              <FlaskConical size={20} />
+            </button>
+
+            {/* Massa Molar & Estequiometria */}
+            <button
+              type="button"
+              className={`tool-btn chem-tool-btn ${dialog === 'molar-mass' ? 'active' : ''}`}
+              onClick={() => setDialog(dialog === 'molar-mass' ? null : 'molar-mass')}
+              title="Calculadora de Massa Molar & Estequiometria"
+              aria-label="Massa Molar"
+            >
+              <Scale size={20} />
+            </button>
+          </>
+        ) : (
+          <>
+            {/* Geometric Construction Instruments (Régua, Transferidor, Compasso) */}
+            <div className="shape-tool-wrapper" ref={instMenuRef}>
+              <button
+                type="button"
+                className={`tool-btn shape-trigger ${hasActiveInstrument ? 'active' : ''}`}
+                onClick={() => setInstMenuOpen(!instMenuOpen)}
+                title="Instrumentos de Geometria (Régua, Transferidor, Compasso)"
+                aria-label="Instrumentos de Geometria"
+              >
+                <RulerIcon size={20} />
+                <ChevronUp size={12} className={`shape-chevron ${instMenuOpen ? 'open' : ''}`} />
+              </button>
+
+              {instMenuOpen && (
+                <div className="shape-dropdown" role="menu" style={{ minWidth: '230px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type="button"
+                        className={`shape-opt-btn ${instruments.ruler.active ? 'active' : ''}`}
+                        style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                        onClick={() => toggleInstrument('ruler', boardApi.viewportCenter())}
+                      >
+                        <RulerIcon size={18} />
+                        <span className="shape-opt-label">Régua Graduada</span>
+                      </button>
+                      {instruments.ruler.active && (
+                        <button
+                          type="button"
+                          className="prop-icon-btn"
+                          style={{ padding: '6px' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            centerInstrument('ruler', boardApi.viewportCenter());
+                          }}
+                          title="Trazer régua para a tela atual"
+                        >
+                          <Crosshair size={14} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type="button"
+                        className={`shape-opt-btn ${instruments.protractor.active ? 'active' : ''}`}
+                        style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                        onClick={() => toggleInstrument('protractor', boardApi.viewportCenter())}
+                      >
+                        <CircleDot size={18} />
+                        <span className="shape-opt-label">Transferidor 180°</span>
+                      </button>
+                      {instruments.protractor.active && (
+                        <button
+                          type="button"
+                          className="prop-icon-btn"
+                          style={{ padding: '6px' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            centerInstrument('protractor', boardApi.viewportCenter());
+                          }}
+                          title="Trazer transferidor para a tela atual"
+                        >
+                          <Crosshair size={14} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type="button"
+                        className={`shape-opt-btn ${instruments.compass.active ? 'active' : ''}`}
+                        style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                        onClick={() => toggleInstrument('compass', boardApi.viewportCenter())}
+                      >
+                        <CompassIcon size={18} />
+                        <span className="shape-opt-label">Compasso de Traçado</span>
+                      </button>
+                      {instruments.compass.active && (
+                        <button
+                          type="button"
+                          className="prop-icon-btn"
+                          style={{ padding: '6px' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            centerInstrument('compass', boardApi.viewportCenter());
+                          }}
+                          title="Trazer compasso para a tela atual"
+                        >
+                          <Crosshair size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* 8. Calculator Tool */}
-        <button
-          type="button"
-          className={`tool-btn ${calculator.open ? 'active' : ''}`}
-          onClick={toggleCalculator}
-          title="Calculadora Básica & Científica"
-          aria-label="Calculadora"
-        >
-          <CalcIcon size={20} />
-        </button>
+            {/* Calculator Tool */}
+            <button
+              type="button"
+              className={`tool-btn ${calculator.open ? 'active' : ''}`}
+              onClick={toggleCalculator}
+              title="Calculadora Básica & Científica"
+              aria-label="Calculadora"
+            >
+              <CalcIcon size={20} />
+            </button>
+          </>
+        )}
 
         <div className="toolbar-divider" />
 

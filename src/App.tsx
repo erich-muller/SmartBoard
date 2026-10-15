@@ -10,6 +10,12 @@ import { PageModal } from './components/PageModal';
 import { EmbedModal } from './components/EmbedModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { Calculator } from './components/Calculator';
+import { PeriodicTableModal } from './components/chemistry/PeriodicTableModal';
+import { AtomModelModal } from './components/chemistry/AtomModelModal';
+import { ReactionsModal } from './components/chemistry/ReactionsModal';
+import { OrganicCompoundModal } from './components/chemistry/OrganicCompoundModal';
+import { GlasswareModal } from './components/chemistry/GlasswareModal';
+import { MolarMassModal } from './components/chemistry/MolarMassModal';
 import { boardApi } from './canvas/insert';
 import { finishActiveBezier, cancelActiveBezier } from './tools/bezier';
 
@@ -25,6 +31,8 @@ export function App() {
   const paste = useBoard((s) => s.paste);
   const duplicateSelection = useBoard((s) => s.duplicateSelection);
   const editingId = useBoard((s) => s.editingId);
+  const dialog = useBoard((s) => s.dialog);
+  const setDialog = useBoard((s) => s.setDialog);
 
   // Initialize persistence once
   useEffect(() => {
@@ -208,6 +216,32 @@ export function App() {
       <PageModal />
       <EmbedModal />
       <ShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />
+
+      {/* Chemistry Modals */}
+      <PeriodicTableModal
+        isOpen={dialog === 'periodic-table'}
+        onClose={() => setDialog(null)}
+      />
+      <AtomModelModal
+        isOpen={dialog === 'atom-model'}
+        onClose={() => setDialog(null)}
+      />
+      <ReactionsModal
+        isOpen={dialog === 'reactions'}
+        onClose={() => setDialog(null)}
+      />
+      <OrganicCompoundModal
+        isOpen={dialog === 'organic'}
+        onClose={() => setDialog(null)}
+      />
+      <GlasswareModal
+        isOpen={dialog === 'glassware'}
+        onClose={() => setDialog(null)}
+      />
+      <MolarMassModal
+        isOpen={dialog === 'molar-mass'}
+        onClose={() => setDialog(null)}
+      />
     </div>
   );
 }
