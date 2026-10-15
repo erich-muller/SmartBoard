@@ -92,7 +92,7 @@ export const DEFAULT_TOOL_STYLES: Record<ToolId, Style> = {
   highlighter: { ...BASE_STYLE, stroke: '#fde047', strokeWidth: 22, opacity: 0.45 },
   eraser: { ...BASE_STYLE, strokeWidth: 24 },
   shape: { ...BASE_STYLE, stroke: '#3b82f6', fill: 'transparent', strokeWidth: 4 },
-  bezier: { ...BASE_STYLE, stroke: '#6366f1', fill: 'transparent', strokeWidth: 4 },
+  bezier: { ...BASE_STYLE, stroke: '#2563eb', fill: 'transparent', strokeWidth: 4 },
   polygon: { ...BASE_STYLE, stroke: '#10b981', fill: 'transparent', strokeWidth: 4 },
   solid: { ...BASE_STYLE, stroke: '#2563eb', fill: 'rgba(59, 130, 246, 0.08)', strokeWidth: 3 },
   text: { ...BASE_STYLE, fontSize: 24, fill: 'transparent', strokeWidth: 0 },

@@ -48,6 +48,25 @@ function polygonToSvgPath(pts: Point[]): string {
   return `M${pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L')} Z`;
 }
 
+function fitPointsToBox(pts: Point[], targetW: number, targetH: number, pad = 8): void {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const curW = maxX - minX || 1;
+  const curH = maxY - minY || 1;
+  const availW = Math.max(10, targetW - pad * 2);
+  const availH = Math.max(10, targetH - pad * 2);
+
+  for (const p of pts) {
+    p.x = pad + ((p.x - minX) / curW) * availW;
+    p.y = pad + ((p.y - minY) / curH) * availH;
+  }
+}
+
 export function computeSolidPaths(el: SolidElement): SolidPaths {
   const { w, h, solidKind, sides, tiltX = 15, tiltY = 25, showHiddenLines = true } = el;
   const radX = (tiltX * Math.PI) / 180;
@@ -91,6 +110,9 @@ export function computeSolidPaths(el: SolidElement): SolidPaths {
         const b3D: Point3D = { x: rx * Math.cos(a), y: -H / 2, z: rx * Math.sin(a) };
         basePts.push(projectPoint(b3D, cx, cy, radX, radY));
       }
+
+      // Fit vertices to match element bounds [0, w] and [0, h]
+      fitPointsToBox([apex, ...basePts], w, h, 8);
 
       // Lateral triangular faces: (apex, basePts[i], basePts[next])
       for (let i = 0; i < n; i++) {
@@ -142,6 +164,9 @@ export function computeSolidPaths(el: SolidElement): SolidPaths {
         topPts.push(projectPoint(t3D, cx, cy, radX, radY));
         botPts.push(projectPoint(b3D, cx, cy, radX, radY));
       }
+
+      // Fit vertices to match element bounds [0, w] and [0, h]
+      fitPointsToBox([...topPts, ...botPts], w, h, 8);
 
       // Top base face
       const isTopVis = faceNormalZ(topPts) > 0;
@@ -198,6 +223,9 @@ export function computeSolidPaths(el: SolidElement): SolidPaths {
         topPts.push(projectPoint(t3D, cx, cy, radX, radY));
         botPts.push(projectPoint(b3D, cx, cy, radX, radY));
       }
+
+      // Fit vertices to match element bounds [0, w] and [0, h]
+      fitPointsToBox([...topPts, ...botPts], w, h, 8);
 
       // Top face
       const isTopVis = faceNormalZ(topPts) > 0;

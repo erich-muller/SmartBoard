@@ -82,6 +82,17 @@ export function SelectionOverlay() {
   );
 }
 
+function rotateDelta(dx: number, dy: number, angleDeg: number) {
+  if (!angleDeg) return { dx, dy };
+  const rad = (-angleDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return {
+    dx: dx * cos - dy * sin,
+    dy: dx * sin + dy * cos,
+  };
+}
+
 /** Interactive overlay for freely dragging and inserting vertices on polygons and curves */
 function VertexEditOverlay() {
   const vertexEditId = useBoard((s) => s.vertexEditId);
@@ -92,41 +103,52 @@ function VertexEditOverlay() {
   const el = elements.find((e) => e.id === vertexEditId);
   if (!el) return null;
 
+  const wrapStyle: CSSProperties = {
+    position: 'absolute',
+    left: el.x,
+    top: el.y,
+    width: el.w,
+    height: el.h,
+    transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+    transformOrigin: '50% 50%',
+    pointerEvents: 'none',
+  };
+
   if (el.type === 'polygon') {
     const poly = el as PolygonElement;
     return (
-      <div className="vertex-edit-layer">
+      <div className="vertex-edit-layer" style={wrapStyle}>
         {poly.points.map((pt, i) => {
-          const vx = poly.x + pt.x;
-          const vy = poly.y + pt.y;
           return (
             <div
               key={i}
               className="vertex-dot"
-              style={{ left: vx, top: vy }}
+              style={{ left: pt.x, top: pt.y }}
               title={`Vértice ${i + 1} (Arraste para mover)`}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 const target = e.currentTarget;
                 target.setPointerCapture(e.pointerId);
                 const zoom = useBoard.getState().zoom;
-                let lastX = e.clientX;
-                let lastY = e.clientY;
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const startPt = { ...poly.points[i] };
 
                 const onMove = (mv: PointerEvent) => {
-                  const dx = (mv.clientX - lastX) / zoom;
-                  const dy = (mv.clientY - lastY) / zoom;
-                  lastX = mv.clientX;
-                  lastY = mv.clientY;
-                  const newPts = [...poly.points];
-                  newPts[i] = { x: newPts[i].x + dx, y: newPts[i].y + dy };
-                  updateElements([poly.id], { points: newPts });
+                  const rawDx = (mv.clientX - startX) / zoom;
+                  const rawDy = (mv.clientY - startY) / zoom;
+                  const { dx, dy } = rotateDelta(rawDx, rawDy, poly.rotation || 0);
+                  const curPoly = selectPage(useBoard.getState()).elements.find((x) => x.id === poly.id) as PolygonElement | undefined;
+                  const basePts = curPoly?.points ? [...curPoly.points] : [...poly.points];
+                  basePts[i] = { x: +(startPt.x + dx).toFixed(2), y: +(startPt.y + dy).toFixed(2) };
+                  updateElements([poly.id], { points: basePts });
                 };
 
                 const onUp = (up: PointerEvent) => {
                   target.releasePointerCapture(up.pointerId);
                   window.removeEventListener('pointermove', onMove);
                   window.removeEventListener('pointerup', onUp);
+                  useBoard.getState().pushHistory();
                 };
 
                 window.addEventListener('pointermove', onMove);
@@ -139,22 +161,25 @@ function VertexEditOverlay() {
         {/* Midpoint plus handles to insert new vertices on edges */}
         {poly.points.map((pt, i) => {
           const next = poly.points[(i + 1) % poly.points.length];
-          const mx = poly.x + (pt.x + next.x) / 2;
-          const my = poly.y + (pt.y + next.y) / 2;
+          const mx = (pt.x + next.x) / 2;
+          const my = (pt.y + next.y) / 2;
           return (
             <div
               key={`mid-${i}`}
               className="vertex-mid-dot"
               style={{ left: mx, top: my }}
               title="Clique para adicionar vértice"
-              onClick={(e) => {
+              onPointerDown={(e) => {
                 e.stopPropagation();
-                const newPts = [...poly.points];
-                newPts.splice(i + 1, 0, {
-                  x: (pt.x + next.x) / 2,
-                  y: (pt.y + next.y) / 2,
+                e.preventDefault();
+                const curPoly = selectPage(useBoard.getState()).elements.find((x) => x.id === poly.id) as PolygonElement | undefined;
+                const basePts = curPoly?.points ? [...curPoly.points] : [...poly.points];
+                basePts.splice(i + 1, 0, {
+                  x: +mx.toFixed(2),
+                  y: +my.toFixed(2),
                 });
-                updateElements([poly.id], { points: newPts, sides: newPts.length });
+                useBoard.getState().pushHistory();
+                updateElements([poly.id], { points: basePts, sides: basePts.length });
               }}
             >
               +
@@ -168,44 +193,74 @@ function VertexEditOverlay() {
   if (el.type === 'bezier') {
     const bez = el as BezierElement;
     return (
-      <div className="vertex-edit-layer">
+      <div className="vertex-edit-layer" style={wrapStyle}>
         {bez.nodes.map((node, i) => {
-          const nx = bez.x + node.x;
-          const ny = bez.y + node.y;
           return (
             <div
               key={i}
               className="vertex-dot bezier-node-dot"
-              style={{ left: nx, top: ny }}
+              style={{ left: node.x, top: node.y }}
               title={`Ponto Bézier ${i + 1}`}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 const target = e.currentTarget;
                 target.setPointerCapture(e.pointerId);
                 const zoom = useBoard.getState().zoom;
-                let lastX = e.clientX;
-                let lastY = e.clientY;
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const startNode = { ...bez.nodes[i] };
 
                 const onMove = (mv: PointerEvent) => {
-                  const dx = (mv.clientX - lastX) / zoom;
-                  const dy = (mv.clientY - lastY) / zoom;
-                  lastX = mv.clientX;
-                  lastY = mv.clientY;
-                  const newNodes = [...bez.nodes];
-                  newNodes[i] = { ...newNodes[i], x: newNodes[i].x + dx, y: newNodes[i].y + dy };
-                  updateElements([bez.id], { nodes: newNodes });
+                  const rawDx = (mv.clientX - startX) / zoom;
+                  const rawDy = (mv.clientY - startY) / zoom;
+                  const { dx, dy } = rotateDelta(rawDx, rawDy, bez.rotation || 0);
+                  const curBez = selectPage(useBoard.getState()).elements.find((x) => x.id === bez.id) as BezierElement | undefined;
+                  const baseNodes = curBez?.nodes ? [...curBez.nodes] : [...bez.nodes];
+                  baseNodes[i] = { ...startNode, x: +(startNode.x + dx).toFixed(2), y: +(startNode.y + dy).toFixed(2) };
+                  updateElements([bez.id], { nodes: baseNodes });
                 };
 
                 const onUp = (up: PointerEvent) => {
                   target.releasePointerCapture(up.pointerId);
                   window.removeEventListener('pointermove', onMove);
                   window.removeEventListener('pointerup', onUp);
+                  useBoard.getState().pushHistory();
                 };
 
                 window.addEventListener('pointermove', onMove);
                 window.addEventListener('pointerup', onUp);
               }}
             />
+          );
+        })}
+
+        {/* Midpoint plus handles to insert new vertices on bezier curves */}
+        {bez.nodes.map((node, i) => {
+          if (!bez.closed && i === bez.nodes.length - 1) return null;
+          const next = bez.nodes[(i + 1) % bez.nodes.length];
+          const mx = (node.x + next.x) / 2;
+          const my = (node.y + next.y) / 2;
+          return (
+            <div
+              key={`mid-bez-${i}`}
+              className="vertex-mid-dot"
+              style={{ left: mx, top: my }}
+              title="Clique para adicionar ponto à curva"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                const curBez = selectPage(useBoard.getState()).elements.find((x) => x.id === bez.id) as BezierElement | undefined;
+                const baseNodes = curBez?.nodes ? [...curBez.nodes] : [...bez.nodes];
+                baseNodes.splice(i + 1, 0, {
+                  x: +mx.toFixed(2),
+                  y: +my.toFixed(2),
+                });
+                useBoard.getState().pushHistory();
+                updateElements([bez.id], { nodes: baseNodes });
+              }}
+            >
+              +
+            </div>
           );
         })}
       </div>
@@ -263,11 +318,10 @@ export function DraftLayer() {
               fill={draft.closed ? draft.style.fill : 'none'}
               stroke={draft.style.stroke}
               strokeWidth={sw}
-              strokeDasharray="6 4"
               strokeLinecap="round"
             />
             {draft.nodes.map((n, i) => (
-              <circle key={i} cx={n.x} cy={n.y} r={5} fill="#4f46e5" stroke="#ffffff" strokeWidth={2} />
+              <circle key={i} cx={n.x} cy={n.y} r={5} fill="#2563eb" stroke="#ffffff" strokeWidth={2} />
             ))}
             <circle cx={draft.current.x} cy={draft.current.y} r={6} fill="#06b6d4" stroke="#ffffff" strokeWidth={2} />
           </svg>

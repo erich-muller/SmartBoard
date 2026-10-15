@@ -2,6 +2,7 @@ import { useBoard, selectPage } from '../store/board';
 import { aabb, center } from '../model/geometry';
 import type { BoardElement, Point } from '../model/types';
 import type { ToolHandler } from './types';
+import { selectTool } from './select';
 
 export function pointInPolygon(p: Point, poly: Point[]): boolean {
   let inside = false;
@@ -50,6 +51,16 @@ let activePoints: Point[] = [];
 
 export const lassoTool: ToolHandler = {
   onDown(ctx, e) {
+    const s = useBoard.getState();
+    const target = e.target as HTMLElement;
+    const hasHandle = target.closest('[data-handle]');
+    const clickedId = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId;
+    if (hasHandle || (clickedId && s.selectedIds.includes(clickedId))) {
+      s.setTool('select');
+      selectTool.onDown(ctx, e);
+      return;
+    }
+
     const p = ctx.toPage(e);
     activePoints = [p];
     useBoard.getState().setDraft({ kind: 'lasso', points: activePoints });
@@ -72,11 +83,14 @@ export const lassoTool: ToolHandler = {
       const matched = page.elements.filter((el) => elementInLasso(el, activePoints));
       const matchedIds = matched.map((el) => el.id);
 
-      if (e.shiftKey) {
-        const merged = new Set([...s.selectedIds, ...matchedIds]);
-        s.setSelection([...merged]);
-      } else {
-        s.setSelection(matchedIds);
+      if (matchedIds.length > 0) {
+        if (e.shiftKey) {
+          const merged = new Set([...s.selectedIds, ...matchedIds]);
+          s.setSelection([...merged]);
+        } else {
+          s.setSelection(matchedIds);
+        }
+        s.setTool('select');
       }
     }
     activePoints = [];
@@ -88,3 +102,4 @@ export const lassoTool: ToolHandler = {
     useBoard.getState().setDraft(null);
   },
 };
+

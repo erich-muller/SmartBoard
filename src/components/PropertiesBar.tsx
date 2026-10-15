@@ -14,10 +14,18 @@ import {
   Eye,
   EyeOff,
   ChevronDown,
+  Heading1,
+  Heading2,
+  Bold,
+  Italic,
+  Sigma,
+  Table as TableIcon,
+  Code as CodeIcon,
+  AlertCircle,
 } from 'lucide-react';
-import { useBoard, selectPage } from '../store/board';
+import { useBoard, selectPage, type ElementPatch } from '../store/board';
 import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS, SOLID_KINDS } from '../model/defaults';
-import type { DashStyle, PolygonElement, SolidElement, SolidKind, Style } from '../model/types';
+import type { DashStyle, PolygonElement, ShapeElement, SolidElement, SolidKind, Style, TextElement } from '../model/types';
 import { ELEMENT_DEFS } from '../elements/registry';
 import { generateRegularPolygon } from '../lib/curves';
 
@@ -47,6 +55,8 @@ export function PropertiesBar() {
   const setSolidKind = useBoard((s) => s.setSolidKind);
   const setVertexEditId = useBoard((s) => s.setVertexEditId);
   const beginEdit = useBoard((s) => s.beginEdit);
+  const editingId = useBoard((s) => s.editingId);
+  const pushHistory = useBoard((s) => s.pushHistory);
 
   const [expanded, setExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenuId>(null);
@@ -75,7 +85,6 @@ export function PropertiesBar() {
 
   const def = single ? ELEMENT_DEFS[single.type] : null;
   const isPolygon = !hasSelection ? tool === 'polygon' : single?.type === 'polygon';
-  const isBezier = single?.type === 'bezier';
   const isSolid = !hasSelection ? tool === 'solid' : single?.type === 'solid';
 
   const polyEl = single?.type === 'polygon' ? (single as PolygonElement) : null;
@@ -131,6 +140,93 @@ export function PropertiesBar() {
     }
   };
 
+  const canEditVertices = single && (single.type === 'polygon' || single.type === 'bezier' || single.type === 'shape');
+
+  const handleToggleVertexEdit = () => {
+    if (!single) return;
+    if (vertexEditId === single.id) {
+      setVertexEditId(null);
+      return;
+    }
+
+    if (single.type === 'shape') {
+      pushHistory();
+      const shp = single as ShapeElement;
+      if (shp.shape === 'rect') {
+        const points = [
+          { x: 0, y: 0 },
+          { x: shp.w, y: 0 },
+          { x: shp.w, y: shp.h },
+          { x: 0, y: shp.h },
+        ];
+        updateElements([shp.id], {
+          type: 'polygon',
+          sides: 4,
+          points,
+        } as unknown as ElementPatch);
+        setVertexEditId(shp.id);
+      } else if (shp.shape === 'triangle') {
+        const points = [
+          { x: shp.w / 2, y: 0 },
+          { x: shp.w, y: shp.h },
+          { x: 0, y: shp.h },
+        ];
+        updateElements([shp.id], {
+          type: 'polygon',
+          sides: 3,
+          points,
+        } as unknown as ElementPatch);
+        setVertexEditId(shp.id);
+      } else if (shp.shape === 'ellipse') {
+        const points = generateRegularPolygon(12, shp.w, shp.h);
+        updateElements([shp.id], {
+          type: 'polygon',
+          sides: 12,
+          points,
+        } as unknown as ElementPatch);
+        setVertexEditId(shp.id);
+      } else if (shp.shape === 'line' || shp.shape === 'arrow' || shp.shape === 'double-arrow') {
+        const nodes = [
+          { x: 0, y: 0, type: 'corner' as const },
+          { x: shp.w, y: shp.h, type: 'corner' as const },
+        ];
+        updateElements([shp.id], {
+          type: 'bezier',
+          nodes,
+          closed: false,
+        } as unknown as ElementPatch);
+        setVertexEditId(shp.id);
+      }
+    } else {
+      setVertexEditId(single.id);
+    }
+  };
+
+  const insertMarkdownSnippet = (prefix: string, suffix = '', defaultText = '') => {
+    if (!single || single.type !== 'text') return;
+    const txtEl = single as TextElement;
+    const currentText = txtEl.text || '';
+    const ta = document.querySelector<HTMLTextAreaElement>('.text-editor');
+
+    if (ta && editingId === txtEl.id) {
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const sel = currentText.substring(start, end) || defaultText;
+      const nextText = currentText.substring(0, start) + prefix + sel + suffix + currentText.substring(end);
+      updateElements([txtEl.id], { text: nextText });
+      setTimeout(() => {
+        ta.focus();
+        ta.setSelectionRange(start + prefix.length, start + prefix.length + sel.length);
+      }, 0);
+    } else {
+      pushHistory();
+      const insertStr = prefix + defaultText + suffix;
+      const nextText = currentText.trim() ? `${currentText}\n\n${insertStr}` : insertStr;
+      updateElements([txtEl.id], { text: nextText });
+      beginEdit(txtEl.id);
+    }
+  };
+
   const palette = tool === 'highlighter' ? HIGHLIGHT_COLORS : INK_COLORS;
 
   return (
@@ -164,28 +260,103 @@ export function PropertiesBar() {
           </div>
         )}
 
-        {/* Text Edit Button */}
+        {/* Text Edit Button & Markdown formatting buttons */}
         {single?.type === 'text' && (
-          <div className="prop-group">
-            <button
-              type="button"
-              className="prop-pill-btn active"
-              onClick={() => beginEdit(single.id)}
-              title="Editar conteúdo do texto (Duplo clique ou Enter)"
-            >
-              <Edit3 size={15} />
-              <span>Editar Texto</span>
-            </button>
-          </div>
+          <>
+            <div className="prop-group">
+              <button
+                type="button"
+                className={`prop-pill-btn ${editingId === single.id ? 'active' : ''}`}
+                onClick={() => {
+                  if (editingId === single.id) {
+                    useBoard.getState().endEdit();
+                  } else {
+                    beginEdit(single.id);
+                  }
+                }}
+                title="Editar conteúdo do texto (Duplo clique ou Enter)"
+              >
+                <Edit3 size={15} />
+                <span>{editingId === single.id ? 'Concluir' : 'Editar Texto'}</span>
+              </button>
+            </div>
+
+            <div className="prop-group text-md-toolbar">
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('# ', '', 'Título')}
+                title="Título H1 (# )"
+              >
+                <Heading1 size={16} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('## ', '', 'Subtítulo')}
+                title="Subtítulo H2 (## )"
+              >
+                <Heading2 size={16} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('**', '**', 'negrito')}
+                title="Negrito (**texto**)"
+              >
+                <Bold size={15} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('*', '*', 'itálico')}
+                title="Itálico (*texto*)"
+              >
+                <Italic size={15} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('$', '$', '\\frac{a}{b}')}
+                title="Equação Matemática TeX ($...$)"
+              >
+                <Sigma size={16} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('\n| Coluna 1 | Coluna 2 |\n| :--- | :--- |\n| Dado 1 | Dado 2 |\n')}
+                title="Tabela Markdown"
+              >
+                <TableIcon size={16} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('\n```python\n# Código\n```\n')}
+                title="Bloco de Código formatado"
+              >
+                <CodeIcon size={16} />
+              </button>
+              <button
+                type="button"
+                className="prop-icon-btn"
+                onClick={() => insertMarkdownSnippet('\n> [!NOTE]\n> ')}
+                title="Aviso / Alerta (> [!NOTE])"
+              >
+                <AlertCircle size={16} />
+              </button>
+            </div>
+          </>
         )}
 
-        {/* Vertex editing mode toggle for polygon or bezier */}
-        {(isPolygon || isBezier) && single && (
+        {/* Vertex editing mode toggle for polygon, bezier, or shape */}
+        {canEditVertices && single && (
           <div className="prop-group">
             <button
               type="button"
               className={`prop-pill-btn ${vertexEditId === single.id ? 'active' : ''}`}
-              onClick={() => setVertexEditId(vertexEditId === single.id ? null : single.id)}
+              onClick={handleToggleVertexEdit}
               title={
                 vertexEditId === single.id
                   ? 'Concluir edição de vértices'

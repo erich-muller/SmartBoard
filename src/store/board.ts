@@ -19,7 +19,7 @@ export type Draft =
   | { kind: 'bezier'; nodes: BezierNode[]; current: Point; style: Style; closed: boolean }
   | { kind: 'shapeRecognition'; preview: BoardElement; originalPoints: number[][] };
 
-type ElementPatch = Partial<BoardElement> | ((el: BoardElement) => Partial<BoardElement>);
+export type ElementPatch = Partial<BoardElement> | ((el: BoardElement) => Partial<BoardElement>);
 
 export interface BoardState {
   doc: BoardDocument;

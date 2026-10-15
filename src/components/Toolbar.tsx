@@ -57,6 +57,12 @@ const SOLID_ICONS: Record<SolidKind, typeof Box> = {
   sphere: CircleDot,
 };
 
+const SELECT_ITEMS: { id: 'select' | 'lasso' | 'hand'; label: string; icon: typeof MousePointer; shortcut: string }[] = [
+  { id: 'select', label: 'Mover e Selecionar', icon: MousePointer, shortcut: 'V' },
+  { id: 'lasso', label: 'Seleção em Laço', icon: Lasso, shortcut: 'L' },
+  { id: 'hand', label: 'Mão / Navegar', icon: Hand, shortcut: 'M' },
+];
+
 export function Toolbar() {
   const currentTool = useBoard((s) => s.tool);
   const shapeKind = useBoard((s) => s.shapeKind);
@@ -66,14 +72,26 @@ export function Toolbar() {
   const setSolidKind = useBoard((s) => s.setSolidKind);
   const setDialog = useBoard((s) => s.setDialog);
 
+  const [selectMenuOpen, setSelectMenuOpen] = useState(false);
   const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
   const [solidMenuOpen, setSolidMenuOpen] = useState(false);
+  const selectMenuRef = useRef<HTMLDivElement>(null);
   const shapeMenuRef = useRef<HTMLDivElement>(null);
   const solidMenuRef = useRef<HTMLDivElement>(null);
+  const [lastSelectTool, setLastSelectTool] = useState<'select' | 'lasso' | 'hand'>('select');
+
+  useEffect(() => {
+    if (currentTool === 'select' || currentTool === 'lasso' || currentTool === 'hand') {
+      setLastSelectTool(currentTool);
+    }
+  }, [currentTool]);
 
   // Close menus when clicking outside
   useEffect(() => {
     const handler = (e: MouseEvent) => {
+      if (selectMenuRef.current && !selectMenuRef.current.contains(e.target as Node)) {
+        setSelectMenuOpen(false);
+      }
       if (shapeMenuRef.current && !shapeMenuRef.current.contains(e.target as Node)) {
         setShapeMenuOpen(false);
       }
@@ -85,6 +103,8 @@ export function Toolbar() {
     return () => window.removeEventListener('mousedown', handler);
   }, []);
 
+  const isSelectActive = currentTool === 'select' || currentTool === 'lasso' || currentTool === 'hand';
+  const ActiveSelectIcon = currentTool === 'lasso' ? Lasso : currentTool === 'hand' ? Hand : MousePointer;
   const isShapeActive = currentTool === 'shape' || currentTool === 'polygon';
   const ActiveShapeIcon = currentTool === 'polygon' ? Hexagon : (SHAPE_ICONS[shapeKind] || Square);
   const ActiveSolidIcon = SOLID_ICONS[solidKind] || Box;
@@ -92,41 +112,52 @@ export function Toolbar() {
   return (
     <nav className="toolbar-container" aria-label="Ferramentas do quadro">
       <div className="toolbar-pill">
-        {/* Select Tool */}
-        <button
-          type="button"
-          className={`tool-btn ${currentTool === 'select' ? 'active' : ''}`}
-          onClick={() => setTool('select')}
-          title="Mover e Selecionar (V)"
-          aria-label="Mover e Selecionar"
-        >
-          <MousePointer size={20} />
-          <span className="tool-shortcut">V</span>
-        </button>
+        {/* Selection & Navigation Tools Group */}
+        <div className="shape-tool-wrapper" ref={selectMenuRef}>
+          <button
+            type="button"
+            className={`tool-btn shape-trigger ${isSelectActive ? 'active' : ''}`}
+            onClick={() => {
+              if (isSelectActive) {
+                setSelectMenuOpen(!selectMenuOpen);
+              } else {
+                setTool(lastSelectTool);
+              }
+            }}
+            title="Mover, Laço ou Navegação (V, L, M)"
+            aria-label="Ferramentas de seleção"
+          >
+            <ActiveSelectIcon size={20} />
+            <ChevronUp size={12} className={`shape-chevron ${selectMenuOpen ? 'open' : ''}`} />
+          </button>
 
-        {/* Lasso Tool */}
-        <button
-          type="button"
-          className={`tool-btn ${currentTool === 'lasso' ? 'active' : ''}`}
-          onClick={() => setTool('lasso')}
-          title="Seleção em Laço (L)"
-          aria-label="Seleção em Laço"
-        >
-          <Lasso size={20} />
-          <span className="tool-shortcut">L</span>
-        </button>
-
-        {/* Pan / Hand Tool */}
-        <button
-          type="button"
-          className={`tool-btn ${currentTool === 'hand' ? 'active' : ''}`}
-          onClick={() => setTool('hand')}
-          title="Mão / Navegar (Espaço ou M)"
-          aria-label="Navegar"
-        >
-          <Hand size={20} />
-          <span className="tool-shortcut">M</span>
-        </button>
+          {selectMenuOpen && (
+            <div className="shape-dropdown" role="menu">
+              <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', minWidth: '240px' }}>
+                {SELECT_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isSelected = currentTool === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                      onClick={() => {
+                        setTool(item.id);
+                        setLastSelectTool(item.id);
+                        setSelectMenuOpen(false);
+                      }}
+                      title={`${item.label} (${item.shortcut})`}
+                    >
+                      <Icon size={18} />
+                      <span className="shape-opt-label">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="toolbar-divider" />
 
