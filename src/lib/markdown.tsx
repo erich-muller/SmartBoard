@@ -6,25 +6,49 @@ import rehypeKatex from 'rehype-katex';
 import rehypeHighlight from 'rehype-highlight';
 import 'katex/dist/katex.min.css';
 
-const ALERT_TITLES: Record<string, string> = {
+export const ALERT_TITLES: Record<string, string> = {
   NOTE: 'Nota',
+  ABSTRACT: 'Resumo',
+  SUMMARY: 'Resumo',
+  INFO: 'Informação',
+  TODO: 'A Fazer',
   TIP: 'Dica',
-  IMPORTANT: 'Importante',
+  HINT: 'Dica',
+  SUCCESS: 'Sucesso',
+  CHECK: 'Sucesso',
+  DONE: 'Sucesso',
+  QUESTION: 'Pergunta',
+  HELP: 'Pergunta',
+  FAQ: 'Pergunta',
   WARNING: 'Atenção',
   CAUTION: 'Cuidado',
+  ATTENTION: 'Atenção',
+  FAILURE: 'Falha',
+  FAIL: 'Falha',
+  MISSING: 'Falha',
+  DANGER: 'Perigo',
+  ERROR: 'Perigo',
+  BUG: 'Bug',
+  EXAMPLE: 'Exemplo',
+  QUOTE: 'Citação',
+  CITE: 'Citação',
+  IMPORTANT: 'Importante',
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/** Remark plugin for GitHub-style alerts: `> [!NOTE]`, `> [!WARNING]`, ... */
+/** Remark plugin for GitHub / Obsidian style alerts: `> [!NOTE]`, `> [!TIP]`, ... */
 function remarkAlerts() {
   return (tree: any) => {
     const walk = (node: any) => {
       if (node.type === 'blockquote') {
         const first = node.children?.[0];
         const text = first?.type === 'paragraph' ? first.children?.[0] : null;
-        const m = text?.type === 'text' ? /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n?/i.exec(text.value) : null;
+        const m = text?.type === 'text' ? /^\[!([a-zA-Z_-]+)\](?:[ \t]+([^\n\r]+))?[ \t]*\n?/i.exec(text.value) : null;
         if (m) {
           const kind = m[1].toUpperCase();
+          const customTitle = m[2]?.trim();
+          const displayTitle = customTitle || ALERT_TITLES[kind] || kind;
+
           text.value = text.value.slice(m[0].length);
           if (!text.value) {
             first.children.shift();
@@ -38,7 +62,7 @@ function remarkAlerts() {
           node.children.unshift({
             type: 'paragraph',
             data: { hProperties: { className: ['md-alert-title'] } },
-            children: [{ type: 'text', value: ALERT_TITLES[kind] }],
+            children: [{ type: 'text', value: displayTitle }],
           });
         }
       }

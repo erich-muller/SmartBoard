@@ -79,22 +79,7 @@ export function ShapeView({ el }: { el: ShapeElement }) {
     }
     case 'right-triangle': {
       const pts = `0,0 ${w},${h} 0,${h}`;
-      const sq = Math.min(16, Math.min(w, h) * 0.2);
-      shape = (
-        <>
-          <polygon points={pts} {...common} />
-          {sw > 0 && sq > 4 && (
-            <path
-              d={`M0,${h - sq} L${sq},${h - sq} L${sq},${h}`}
-              fill="none"
-              stroke={common.stroke}
-              strokeWidth={Math.max(1, sw * 0.75)}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-        </>
-      );
+      shape = <polygon points={pts} {...common} />;
       hit = <polygon points={pts} className={hitClass} fill="transparent" stroke="transparent" strokeWidth={hitWidth} />;
       break;
     }

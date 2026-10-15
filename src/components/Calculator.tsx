@@ -19,6 +19,18 @@ function factorial(n: number): number {
   return res;
 }
 
+// Helper to auto-close unclosed parentheses for instant calculations
+function autoCloseParens(str: string): string {
+  let openCount = 0;
+  for (const ch of str) {
+    if (ch === '(') openCount++;
+    else if (ch === ')') {
+      if (openCount > 0) openCount--;
+    }
+  }
+  return str + ')'.repeat(openCount);
+}
+
 export function Calculator() {
   const calculator = useBoard((s) => s.calculator);
   const setCalculator = useBoard((s) => s.setCalculator);
@@ -36,8 +48,9 @@ export function Calculator() {
   const evaluateExpression = useCallback((raw: string) => {
     if (!raw.trim()) return '';
     try {
+      const closed = autoCloseParens(raw.trim());
       // Sanitize and replace math functions
-      let prepared = raw
+      let prepared = closed
         .replace(/×/g, '*')
         .replace(/÷/g, '/')
         .replace(/π/g, 'Math.PI')
@@ -88,8 +101,10 @@ export function Calculator() {
 
   const handleEqual = () => {
     if (!expr) return;
-    const res = evaluateExpression(expr);
+    const closed = autoCloseParens(expr);
+    const res = evaluateExpression(closed);
     if (res && res !== 'Erro') {
+      setExpr(closed);
       setResult(res);
     } else {
       setResult('Erro');
@@ -111,8 +126,9 @@ export function Calculator() {
 
   const handleInsertOnBoard = () => {
     if (!expr && !result) return;
-    const curRes = result || evaluateExpression(expr);
-    const content = expr && curRes ? `$$${expr} = ${curRes}$$` : `${curRes || expr}`;
+    const closed = autoCloseParens(expr);
+    const curRes = result || evaluateExpression(closed);
+    const content = closed && curRes ? `$$${closed} = ${curRes}$$` : `${curRes || closed}`;
     
     // Add text element to page
     const s = useBoard.getState();
@@ -225,7 +241,7 @@ export function Calculator() {
           {expr || '0'}
         </div>
         <div className="calc-result-line">
-          {result ? `= ${result}` : evaluateExpression(expr) ? `≈ ${evaluateExpression(expr)}` : ''}
+          {result ? `= ${result}` : evaluateExpression(expr) ? `= ${evaluateExpression(expr)}` : ''}
         </div>
       </div>
 

@@ -27,28 +27,48 @@ import {
   Calculator as CalcIcon,
   Ruler as RulerIcon,
   Compass as CompassIcon,
+  Crosshair,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
 import type { ShapeKind, SolidKind } from '../model/types';
 import { SOLID_KINDS } from '../model/defaults';
-import { pickImageFile } from '../canvas/insert';
+import { pickImageFile, boardApi } from '../canvas/insert';
 
-const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
+export function RightTriangleIcon({ size = 18, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <polygon points="4 4, 4 20, 20 20" />
+    </svg>
+  );
+}
+
+const SHAPE_ICONS: Record<ShapeKind, any> = {
   rect: Square,
   ellipse: Circle,
   triangle: Triangle,
-  'right-triangle': Triangle,
+  'right-triangle': RightTriangleIcon,
   line: Minus,
   arrow: ArrowRight,
   'double-arrow': MoveHorizontal,
 };
 
-const ALL_SHAPE_ITEMS: { id: ShapeKind | 'polygon'; label: string; icon: typeof Square }[] = [
+const ALL_SHAPE_ITEMS: { id: ShapeKind | 'polygon' | 'bezier'; label: string; icon: any }[] = [
   { id: 'rect', label: 'Retângulo', icon: Square },
   { id: 'ellipse', label: 'Círculo', icon: Circle },
   { id: 'triangle', label: 'Triângulo Isósceles', icon: Triangle },
-  { id: 'right-triangle', label: 'Triângulo Retângulo', icon: Triangle },
+  { id: 'right-triangle', label: 'Triângulo Retângulo', icon: RightTriangleIcon },
   { id: 'polygon', label: 'Polígono Regular', icon: Hexagon },
+  { id: 'bezier', label: 'Curva Bézier', icon: Spline },
   { id: 'line', label: 'Linha Reta', icon: Minus },
   { id: 'arrow', label: 'Seta Direcional', icon: ArrowRight },
   { id: 'double-arrow', label: 'Seta Dupla', icon: MoveHorizontal },
@@ -80,12 +100,13 @@ export function Toolbar() {
 
   const instruments = useBoard((s) => s.instruments);
   const toggleInstrument = useBoard((s) => s.toggleInstrument);
+  const centerInstrument = useBoard((s) => s.centerInstrument);
   const calculator = useBoard((s) => s.calculator);
   const toggleCalculator = useBoard((s) => s.toggleCalculator);
 
   const [selectMenuOpen, setSelectMenuOpen] = useState(false);
   const [geoMenuOpen, setGeoMenuOpen] = useState(false);
-  const [geoTab, setGeoTab] = useState<'2d' | 'bezier' | '3d'>('2d');
+  const [geoTab, setGeoTab] = useState<'2d' | '3d'>('2d');
   const [instMenuOpen, setInstMenuOpen] = useState(false);
 
   const selectMenuRef = useRef<HTMLDivElement>(null);
@@ -102,7 +123,6 @@ export function Toolbar() {
     if (currentTool === 'shape' || currentTool === 'polygon' || currentTool === 'bezier' || currentTool === 'solid') {
       setLastGeoTool(currentTool);
       if (currentTool === 'solid') setGeoTab('3d');
-      else if (currentTool === 'bezier') setGeoTab('bezier');
       else setGeoTab('2d');
     }
   }, [currentTool]);
@@ -258,14 +278,7 @@ export function Toolbar() {
                   className={`geo-tab-btn ${geoTab === '2d' ? 'active' : ''}`}
                   onClick={() => setGeoTab('2d')}
                 >
-                  Formas 2D
-                </button>
-                <button
-                  type="button"
-                  className={`geo-tab-btn ${geoTab === 'bezier' ? 'active' : ''}`}
-                  onClick={() => setGeoTab('bezier')}
-                >
-                  Curva Bézier
+                  Formas 2D & Curvas
                 </button>
                 <button
                   type="button"
@@ -277,11 +290,13 @@ export function Toolbar() {
               </div>
 
               {geoTab === '2d' && (
-                <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                   {ALL_SHAPE_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const isSelected =
-                      item.id === 'polygon'
+                      item.id === 'bezier'
+                        ? currentTool === 'bezier'
+                        : item.id === 'polygon'
                         ? currentTool === 'polygon'
                         : currentTool === 'shape' && shapeKind === item.id;
                     return (
@@ -290,7 +305,10 @@ export function Toolbar() {
                         type="button"
                         className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
                         onClick={() => {
-                          if (item.id === 'polygon') {
+                          if (item.id === 'bezier') {
+                            setTool('bezier');
+                            setLastGeoTool('bezier');
+                          } else if (item.id === 'polygon') {
                             setTool('polygon');
                             setLastGeoTool('polygon');
                           } else {
@@ -307,23 +325,6 @@ export function Toolbar() {
                       </button>
                     );
                   })}
-                </div>
-              )}
-
-              {geoTab === 'bezier' && (
-                <div style={{ padding: '6px' }}>
-                  <button
-                    type="button"
-                    className={`geo-single-opt ${currentTool === 'bezier' ? 'active' : ''}`}
-                    onClick={() => {
-                      setTool('bezier');
-                      setLastGeoTool('bezier');
-                      setGeoMenuOpen(false);
-                    }}
-                  >
-                    <Spline size={20} />
-                    <span>Curva de Bézier Contínua (B)</span>
-                  </button>
                 </div>
               )}
 
@@ -384,35 +385,85 @@ export function Toolbar() {
           </button>
 
           {instMenuOpen && (
-            <div className="shape-dropdown" role="menu" style={{ minWidth: '220px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <button
-                  type="button"
-                  className={`shape-opt-btn ${instruments.ruler.active ? 'active' : ''}`}
-                  style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
-                  onClick={() => toggleInstrument('ruler')}
-                >
-                  <RulerIcon size={18} />
-                  <span className="shape-opt-label">Régua Graduada</span>
-                </button>
-                <button
-                  type="button"
-                  className={`shape-opt-btn ${instruments.protractor.active ? 'active' : ''}`}
-                  style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
-                  onClick={() => toggleInstrument('protractor')}
-                >
-                  <CircleDot size={18} />
-                  <span className="shape-opt-label">Transferidor 180°</span>
-                </button>
-                <button
-                  type="button"
-                  className={`shape-opt-btn ${instruments.compass.active ? 'active' : ''}`}
-                  style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
-                  onClick={() => toggleInstrument('compass')}
-                >
-                  <CompassIcon size={18} />
-                  <span className="shape-opt-label">Compasso de Traçado</span>
-                </button>
+            <div className="shape-dropdown" role="menu" style={{ minWidth: '230px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className={`shape-opt-btn ${instruments.ruler.active ? 'active' : ''}`}
+                    style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                    onClick={() => toggleInstrument('ruler', boardApi.viewportCenter())}
+                  >
+                    <RulerIcon size={18} />
+                    <span className="shape-opt-label">Régua Graduada</span>
+                  </button>
+                  {instruments.ruler.active && (
+                    <button
+                      type="button"
+                      className="prop-icon-btn"
+                      style={{ padding: '6px' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        centerInstrument('ruler', boardApi.viewportCenter());
+                      }}
+                      title="Trazer régua para a tela atual"
+                    >
+                      <Crosshair size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className={`shape-opt-btn ${instruments.protractor.active ? 'active' : ''}`}
+                    style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                    onClick={() => toggleInstrument('protractor', boardApi.viewportCenter())}
+                  >
+                    <CircleDot size={18} />
+                    <span className="shape-opt-label">Transferidor 180°</span>
+                  </button>
+                  {instruments.protractor.active && (
+                    <button
+                      type="button"
+                      className="prop-icon-btn"
+                      style={{ padding: '6px' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        centerInstrument('protractor', boardApi.viewportCenter());
+                      }}
+                      title="Trazer transferidor para a tela atual"
+                    >
+                      <Crosshair size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className={`shape-opt-btn ${instruments.compass.active ? 'active' : ''}`}
+                    style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                    onClick={() => toggleInstrument('compass', boardApi.viewportCenter())}
+                  >
+                    <CompassIcon size={18} />
+                    <span className="shape-opt-label">Compasso de Traçado</span>
+                  </button>
+                  {instruments.compass.active && (
+                    <button
+                      type="button"
+                      className="prop-icon-btn"
+                      style={{ padding: '6px' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        centerInstrument('compass', boardApi.viewportCenter());
+                      }}
+                      title="Trazer compasso para a tela atual"
+                    >
+                      <Crosshair size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

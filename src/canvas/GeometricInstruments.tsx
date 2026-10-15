@@ -1,17 +1,21 @@
 import React, { useRef } from 'react';
-import { X, RotateCw, Circle, Move } from 'lucide-react';
+import { X, RotateCw, Circle, Move, Crosshair } from 'lucide-react';
 import { useBoard } from '../store/board';
 import { uid } from '../model/defaults';
 import type { ShapeElement } from '../model/types';
+import { boardApi } from './insert';
 
 export function GeometricInstruments() {
   const instruments = useBoard((s) => s.instruments);
   const updateInstrument = useBoard((s) => s.updateInstrument);
+  const centerInstrument = useBoard((s) => s.centerInstrument);
   const addElements = useBoard((s) => s.addElements);
   const toolStyles = useBoard((s) => s.toolStyles);
   const zoom = useBoard((s) => s.zoom);
+  const tool = useBoard((s) => s.tool);
 
   const { ruler, protractor, compass } = instruments;
+  const isDrawing = tool === 'pen' || tool === 'highlighter';
 
   // Active drag state
   const dragRef = useRef<{
@@ -261,9 +265,9 @@ export function GeometricInstruments() {
             height: 70,
             transform: `rotate(${ruler.rotation}deg)`,
             transformOrigin: '0% 0%',
-            pointerEvents: 'auto',
+            pointerEvents: isDrawing ? 'none' : 'auto',
           }}
-          onPointerDown={handleRulerMove}
+          onPointerDown={!isDrawing ? handleRulerMove : undefined}
         >
           <div className="inst-ruler-body">
             <div className="inst-ruler-ticks">
@@ -282,8 +286,27 @@ export function GeometricInstruments() {
             </div>
             <div className="inst-ruler-label">RÉGUA (CM)</div>
 
+            {/* Drag Handle (always active to move) */}
+            <div
+              className="inst-drag-handle"
+              style={{ pointerEvents: 'auto' }}
+              onPointerDown={handleRulerMove}
+              title="Arrastar e posicionar régua"
+            >
+              <Move size={12} />
+              <span>Mover</span>
+            </div>
+
             {/* Controls */}
-            <div className="inst-ruler-controls">
+            <div className="inst-ruler-controls" style={{ pointerEvents: 'auto' }}>
+              <button
+                type="button"
+                className="inst-control-btn center"
+                onClick={() => centerInstrument('ruler', boardApi.viewportCenter())}
+                title="Centralizar régua na tela visível"
+              >
+                <Crosshair size={13} />
+              </button>
               <button
                 type="button"
                 className="inst-control-btn close"
@@ -297,7 +320,7 @@ export function GeometricInstruments() {
             {/* Rotate Handle */}
             <div
               className="inst-handle inst-rotate-handle"
-              style={{ right: -12, top: 22 }}
+              style={{ right: -12, top: 22, pointerEvents: 'auto' }}
               onPointerDown={handleRulerRotate}
               title="Girar régua"
             >
@@ -307,7 +330,7 @@ export function GeometricInstruments() {
             {/* Resize Length Handle */}
             <div
               className="inst-handle inst-resize-handle"
-              style={{ right: -12, top: 48 }}
+              style={{ right: -12, top: 48, pointerEvents: 'auto' }}
               onPointerDown={handleRulerResize}
               title="Redimensionar comprimento da régua"
             >
@@ -329,9 +352,9 @@ export function GeometricInstruments() {
             height: protractor.radius + 15,
             transform: `rotate(${protractor.rotation}deg)`,
             transformOrigin: `${protractor.radius}px ${protractor.radius}px`,
-            pointerEvents: 'auto',
+            pointerEvents: isDrawing ? 'none' : 'auto',
           }}
-          onPointerDown={handleProtractorMove}
+          onPointerDown={!isDrawing ? handleProtractorMove : undefined}
         >
           <svg
             className="inst-protractor-svg"
@@ -391,21 +414,56 @@ export function GeometricInstruments() {
             })}
           </svg>
 
-          {/* Controls */}
-          <button
-            type="button"
-            className="inst-control-btn close"
-            style={{ position: 'absolute', top: 6, right: protractor.radius - 12 }}
-            onClick={() => updateInstrument('protractor', { active: false })}
-            title="Fechar transferidor"
+          {/* Drag Handle */}
+          <div
+            className="inst-drag-handle prot-drag-handle"
+            style={{
+              position: 'absolute',
+              bottom: 4,
+              left: protractor.radius - 36,
+              pointerEvents: 'auto',
+            }}
+            onPointerDown={handleProtractorMove}
+            title="Arrastar e posicionar transferidor"
           >
-            <X size={14} />
-          </button>
+            <Move size={12} />
+            <span>Mover</span>
+          </div>
+
+          {/* Controls */}
+          <div
+            className="inst-protractor-controls"
+            style={{
+              position: 'absolute',
+              top: 6,
+              right: protractor.radius - 36,
+              display: 'flex',
+              gap: '4px',
+              pointerEvents: 'auto',
+            }}
+          >
+            <button
+              type="button"
+              className="inst-control-btn center"
+              onClick={() => centerInstrument('protractor', boardApi.viewportCenter())}
+              title="Centralizar transferidor na tela visível"
+            >
+              <Crosshair size={13} />
+            </button>
+            <button
+              type="button"
+              className="inst-control-btn close"
+              onClick={() => updateInstrument('protractor', { active: false })}
+              title="Fechar transferidor"
+            >
+              <X size={14} />
+            </button>
+          </div>
 
           {/* Rotate Handle */}
           <div
             className="inst-handle inst-rotate-handle"
-            style={{ position: 'absolute', top: -14, left: protractor.radius - 12 }}
+            style={{ position: 'absolute', top: -14, left: protractor.radius - 12, pointerEvents: 'auto' }}
             onPointerDown={handleProtractorRotate}
             title="Girar transferidor"
           >
@@ -459,7 +517,7 @@ export function GeometricInstruments() {
           </svg>
 
           {/* Compass Actions */}
-          <div className="inst-compass-actions" style={{ left: compass.radius - 70, top: -35 }}>
+          <div className="inst-compass-actions" style={{ left: compass.radius - 85, top: -35, display: 'flex', gap: '6px' }}>
             <button
               type="button"
               className="inst-action-pill"
@@ -468,6 +526,14 @@ export function GeometricInstruments() {
             >
               <Circle size={13} />
               <span>Traçar Círculo</span>
+            </button>
+            <button
+              type="button"
+              className="inst-control-btn center"
+              onClick={() => centerInstrument('compass', boardApi.viewportCenter())}
+              title="Centralizar compasso na tela visível"
+            >
+              <Crosshair size={13} />
             </button>
             <button
               type="button"

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  BezierNode, BoardDocument, BoardElement, CalculatorState, Discipline, InstrumentsState, Page, Point, ShapeKind, SolidKind, Style, ToolId,
+  BezierNode, BoardDocument, BoardElement, CalculatorState, Discipline, InstrumentsState, Page, Point, ProtractorState, RulerState, ShapeKind, SolidKind, Style, ToolId,
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
@@ -59,7 +59,8 @@ export interface BoardState {
   setCalculator: (patch: Partial<CalculatorState>) => void;
   toggleCalculator: () => void;
   updateInstrument: <K extends keyof InstrumentsState>(name: K, patch: Partial<InstrumentsState[K]>) => void;
-  toggleInstrument: (name: keyof InstrumentsState) => void;
+  toggleInstrument: (name: keyof InstrumentsState, center?: Point) => void;
+  centerInstrument: (name: keyof InstrumentsState, center: Point) => void;
 
   pushHistory: () => void;
   undo: () => void;
@@ -187,13 +188,63 @@ export const useBoard = create<BoardState>()((set, get) => ({
         [name]: { ...s.instruments[name], ...patch },
       },
     })),
-  toggleInstrument: (name) =>
-    set((s) => ({
-      instruments: {
-        ...s.instruments,
-        [name]: { ...s.instruments[name], active: !s.instruments[name].active },
-      },
-    })),
+  toggleInstrument: (name, center) =>
+    set((s) => {
+      const current = s.instruments[name];
+      const willBeActive = !current.active;
+      let posPatch: Partial<typeof current> = {};
+      if (willBeActive && center) {
+        if (name === 'ruler') {
+          posPatch = {
+            x: Math.round(center.x - (current as RulerState).length / 2),
+            y: Math.round(center.y - 35),
+          };
+        } else if (name === 'protractor') {
+          posPatch = {
+            x: Math.round(center.x - (current as ProtractorState).radius),
+            y: Math.round(center.y - (current as ProtractorState).radius),
+          };
+        } else if (name === 'compass') {
+          posPatch = {
+            x: Math.round(center.x),
+            y: Math.round(center.y),
+          };
+        }
+      }
+      return {
+        instruments: {
+          ...s.instruments,
+          [name]: { ...s.instruments[name], ...posPatch, active: willBeActive },
+        },
+      };
+    }),
+  centerInstrument: (name, center) =>
+    set((s) => {
+      const current = s.instruments[name];
+      let posPatch: Partial<typeof current> = {};
+      if (name === 'ruler') {
+        posPatch = {
+          x: Math.round(center.x - (current as RulerState).length / 2),
+          y: Math.round(center.y - 35),
+        };
+      } else if (name === 'protractor') {
+        posPatch = {
+          x: Math.round(center.x - (current as ProtractorState).radius),
+          y: Math.round(center.y - (current as ProtractorState).radius),
+        };
+      } else if (name === 'compass') {
+        posPatch = {
+          x: Math.round(center.x),
+          y: Math.round(center.y),
+        };
+      }
+      return {
+        instruments: {
+          ...s.instruments,
+          [name]: { ...s.instruments[name], ...posPatch, active: true },
+        },
+      };
+    }),
 
   pushHistory: () =>
     set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), s.doc], future: [] })),

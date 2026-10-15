@@ -491,12 +491,59 @@ html, body, #root {
 }
 .md-alert-note .md-alert-title { color: #1d4ed8; }
 
-.md-alert-tip {
+.md-alert-abstract,
+.md-alert-summary {
+  border-color: #06b6d4;
+  background: #ecfeff;
+  color: #164e63;
+}
+.md-alert-abstract .md-alert-title,
+.md-alert-summary .md-alert-title { color: #0891b2; }
+
+.md-alert-info {
+  border-color: #0ea5e9;
+  background: #f0f9ff;
+  color: #0c4a6e;
+}
+.md-alert-info .md-alert-title { color: #0284c7; }
+
+.md-alert-todo {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+.md-alert-todo .md-alert-title { color: #2563eb; }
+
+.md-alert-tip,
+.md-alert-hint {
   border-color: #10b981;
   background: #ecfdf5;
   color: #064e3b;
 }
-.md-alert-tip .md-alert-title { color: #047857; }
+.md-alert-tip .md-alert-title,
+.md-alert-hint .md-alert-title { color: #047857; }
+
+.md-alert-success,
+.md-alert-check,
+.md-alert-done {
+  border-color: #22c55e;
+  background: #f0fdf4;
+  color: #14532d;
+}
+.md-alert-success .md-alert-title,
+.md-alert-check .md-alert-title,
+.md-alert-done .md-alert-title { color: #16a34a; }
+
+.md-alert-question,
+.md-alert-help,
+.md-alert-faq {
+  border-color: #eab308;
+  background: #fefce8;
+  color: #713f12;
+}
+.md-alert-question .md-alert-title,
+.md-alert-help .md-alert-title,
+.md-alert-faq .md-alert-title { color: #ca8a04; }
 
 .md-alert-important {
   border-color: #8b5cf6;
@@ -505,12 +552,14 @@ html, body, #root {
 }
 .md-alert-important .md-alert-title { color: #6d28d9; }
 
-.md-alert-warning {
+.md-alert-warning,
+.md-alert-attention {
   border-color: #f59e0b;
   background: #fffbeb;
   color: #78350f;
 }
-.md-alert-warning .md-alert-title { color: #b45309; }
+.md-alert-warning .md-alert-title,
+.md-alert-attention .md-alert-title { color: #b45309; }
 
 .md-alert-caution {
   border-color: #ef4444;
@@ -518,6 +567,49 @@ html, body, #root {
   color: #7f1d1d;
 }
 .md-alert-caution .md-alert-title { color: #b91c1c; }
+
+.md-alert-failure,
+.md-alert-fail,
+.md-alert-missing {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+.md-alert-failure .md-alert-title,
+.md-alert-fail .md-alert-title,
+.md-alert-missing .md-alert-title { color: #dc2626; }
+
+.md-alert-danger,
+.md-alert-error {
+  border-color: #e11d48;
+  background: #fff1f2;
+  color: #881337;
+}
+.md-alert-danger .md-alert-title,
+.md-alert-error .md-alert-title { color: #be123c; }
+
+.md-alert-bug {
+  border-color: #f43f5e;
+  background: #fff1f2;
+  color: #881337;
+}
+.md-alert-bug .md-alert-title { color: #e11d48; }
+
+.md-alert-example {
+  border-color: #a855f7;
+  background: #faf5ff;
+  color: #581c87;
+}
+.md-alert-example .md-alert-title { color: #7e22ce; }
+
+.md-alert-quote,
+.md-alert-cite {
+  border-color: #94a3b8;
+  background: #f8fafc;
+  color: #334155;
+}
+.md-alert-quote .md-alert-title,
+.md-alert-cite .md-alert-title { color: #475569; }
 
 /* Image element */
 .image-el {
@@ -2780,5 +2872,91 @@ kbd {
   border-color: var(--primary);
   color: #ffffff;
 }
+
+/* Callouts dropdown picker */
+.callout-dropdown-panel {
+  min-width: 200px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.callout-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.callout-opt-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-color);
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.callout-opt-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.callout-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Instrument Drag and Center Handles */
+.inst-drag-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  cursor: grab;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  user-select: none;
+  backdrop-filter: blur(2px);
+  z-index: 5;
+}
+
+.inst-drag-handle:active {
+  cursor: grabbing;
+}
+
+.inst-drag-handle.prot-drag-handle {
+  top: auto;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.inst-control-btn.center {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.inst-control-btn.center:hover {
+  background: #2563eb;
+  color: #ffffff;
+}
+
 
 

@@ -32,7 +32,23 @@ import { generateRegularPolygon, normalizeElementBounds } from '../lib/curves';
 const STROKE_WIDTHS = [2, 4, 8, 14, 20];
 const FONT_SIZES = [16, 20, 24, 32, 44, 60];
 
-type OpenMenuId = 'stroke' | 'fill' | 'text' | 'solidKind' | 'solidSides' | null;
+type OpenMenuId = 'stroke' | 'fill' | 'text' | 'solidKind' | 'solidSides' | 'callout' | null;
+
+const CALLOUT_OPTIONS = [
+  { id: 'NOTE', label: 'Nota', color: '#3b82f6' },
+  { id: 'ABSTRACT', label: 'Resumo', color: '#06b6d4' },
+  { id: 'INFO', label: 'Informação', color: '#0ea5e9' },
+  { id: 'TODO', label: 'A Fazer', color: '#3b82f6' },
+  { id: 'TIP', label: 'Dica', color: '#10b981' },
+  { id: 'SUCCESS', label: 'Sucesso', color: '#22c55e' },
+  { id: 'QUESTION', label: 'Pergunta', color: '#eab308' },
+  { id: 'WARNING', label: 'Atenção', color: '#f59e0b' },
+  { id: 'FAILURE', label: 'Falha', color: '#ef4444' },
+  { id: 'DANGER', label: 'Perigo', color: '#e11d48' },
+  { id: 'BUG', label: 'Bug', color: '#f43f5e' },
+  { id: 'EXAMPLE', label: 'Exemplo', color: '#8b5cf6' },
+  { id: 'QUOTE', label: 'Citação', color: '#64748b' },
+];
 
 export function PropertiesBar() {
   const tool = useBoard((s) => s.tool);
@@ -356,14 +372,36 @@ export function PropertiesBar() {
               >
                 <CodeIcon size={16} />
               </button>
-              <button
-                type="button"
-                className="prop-icon-btn"
-                onClick={() => insertMarkdownSnippet('\n> [!NOTE]\n> ')}
-                title="Aviso / Alerta (> [!NOTE])"
-              >
-                <AlertCircle size={16} />
-              </button>
+              <div className="prop-dropdown-wrapper">
+                <button
+                  type="button"
+                  className={`prop-icon-btn ${openMenu === 'callout' ? 'active' : ''}`}
+                  onClick={() => setOpenMenu(openMenu === 'callout' ? null : 'callout')}
+                  title="Blocos de Destaque / Callouts (Resumo, Dica, Perigo, etc.)"
+                >
+                  <AlertCircle size={16} />
+                </button>
+                {openMenu === 'callout' && (
+                  <div className="prop-dropdown-panel callout-dropdown-panel" role="menu">
+                    <div className="callout-grid">
+                      {CALLOUT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className="callout-opt-btn"
+                          onClick={() => {
+                            insertMarkdownSnippet(`\n> [!${opt.id}]\n> `);
+                            setOpenMenu(null);
+                          }}
+                        >
+                          <span className="callout-dot" style={{ background: opt.color }} />
+                          <span className="callout-opt-label">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         )}

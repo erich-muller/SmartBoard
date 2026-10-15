@@ -2,7 +2,7 @@ import { useBoard } from '../store/board';
 import { uid } from '../model/defaults';
 import type { BoardElement, PolygonElement, ShapeElement, StrokeElement } from '../model/types';
 import { recognizeShape, type RecognizedShape } from '../lib/shapeRecognition';
-import { snapToInstruments } from '../lib/instrumentsSnapping';
+import { snapToInstruments, resetInstrumentLock } from '../lib/instrumentsSnapping';
 import { coalesced, type ToolHandler } from './types';
 
 let points: number[][] | null = null;
@@ -61,6 +61,7 @@ export function createPenTool(kind: 'pen' | 'highlighter'): ToolHandler {
   return {
     onDown(ctx, e) {
       clearHoldTimer();
+      resetInstrumentLock();
       recognizedElement = null;
       const s = useBoard.getState();
       const rawP = ctx.toPage(e);
@@ -120,6 +121,7 @@ export function createPenTool(kind: 'pen' | 'highlighter'): ToolHandler {
 
     onUp() {
       clearHoldTimer();
+      resetInstrumentLock();
       const s = useBoard.getState();
 
       if (recognizedElement) {
