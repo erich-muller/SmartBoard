@@ -135,16 +135,12 @@ export function AtomModelModal({ isOpen, onClose }: AtomModelModalProps) {
       <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold" font-family="sans-serif">${element.symbol}</text>
     `;
 
-    const title = `<text x="20" y="30" fill="#0f172a" font-size="16" font-weight="bold" font-family="sans-serif">${element.name} (${element.symbol})</text>`;
-    const sub = `<text x="20" y="50" fill="#64748b" font-size="12" font-family="sans-serif">p⁺: ${protons} | n⁰: ${neutrons} | e⁻: ${electrons} | Carga: ${netCharge >= 0 ? '+' : ''}${netCharge}</text>`;
-
     const svg = `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
-        <rect width="${size}" height="${size}" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/>
-        ${title}
-        ${sub}
-        ${shellElements.join('\n')}
-        ${nucleus}
+        <g id="bohr-atom">
+          ${shellElements.join('\n')}
+          ${nucleus}
+        </g>
       </svg>
     `;
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;

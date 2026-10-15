@@ -205,8 +205,7 @@ export function PeriodicTableModal({ isOpen, onClose }: PeriodicTableModalProps)
                       backgroundColor: `${color}18`,
                     }}
                     onClick={() => setSelectedZ(el.z)}
-                    onMouseEnter={() => setSelectedZ(el.z)}
-                    title={`${el.z} - ${el.name} (${el.symbol})`}
+                    title={`${el.z} - ${el.name} (${el.symbol}) - Clique para fixar inspeção`}
                   >
                     <span className="cell-z">{el.z}</span>
                     <strong className="cell-symbol" style={{ color: isSelected ? '#0f172a' : color }}>

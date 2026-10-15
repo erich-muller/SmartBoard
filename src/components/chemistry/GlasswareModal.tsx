@@ -12,28 +12,29 @@ type GlasswareType = 'beaker' | 'erlenmeyer' | 'test-tube' | 'flask' | 'cylinder
 interface SolutionPreset {
   label: string;
   color: string;
-  fillOpacity: number;
+  opacity: number;
 }
 
-const SOLUTIONS: SolutionPreset[] = [
-  { label: 'Água / Incolor', color: '#60a5fa', fillOpacity: 0.25 },
-  { label: 'Sulfato de Cobre (CuSO₄) - Azul Real', color: '#2563eb', fillOpacity: 0.65 },
-  { label: 'Permanganato de Potássio (KMnO₄) - Violeta', color: '#9333ea', fillOpacity: 0.75 },
-  { label: 'Fenolftaleína Básica - Rosa Choque', color: '#ec4899', fillOpacity: 0.7 },
-  { label: 'Dicromato de Potássio (K₂Cr₂O₇) - Laranja', color: '#ea580c', fillOpacity: 0.75 },
-  { label: 'Cromato de Potássio (K₂CrO₄) - Amarelo', color: '#eab308', fillOpacity: 0.7 },
-  { label: 'Cloreto de Níquel (NiCl₂) - Verde Esmeralda', color: '#16a34a', fillOpacity: 0.7 },
-  { label: 'Solução Concentrada - Vermelho Carmesim', color: '#dc2626', fillOpacity: 0.8 },
+const COLOR_PRESETS: SolutionPreset[] = [
+  { label: 'Azul (CuSO₄)', color: '#2563eb', opacity: 0.7 },
+  { label: 'Incolor / Água', color: '#60a5fa', opacity: 0.25 },
+  { label: 'Violeta (KMnO₄)', color: '#9333ea', opacity: 0.8 },
+  { label: 'Rosa (Fenolftaleína)', color: '#ec4899', opacity: 0.7 },
+  { label: 'Laranja (Dicromato)', color: '#ea580c', opacity: 0.75 },
+  { label: 'Amarelo (Cromato)', color: '#eab308', opacity: 0.75 },
+  { label: 'Verde (Cloreto Ni)', color: '#16a34a', opacity: 0.7 },
+  { label: 'Vermelho Carmesim', color: '#dc2626', opacity: 0.8 },
+  { label: 'Castanho / Iodo', color: '#78350f', opacity: 0.8 },
+  { label: 'Âmbar / Ferro', color: '#d97706', opacity: 0.75 },
 ];
 
 export function GlasswareModal({ isOpen, onClose }: GlasswareModalProps) {
   const [glassType, setGlassType] = useState<GlasswareType>('erlenmeyer');
   const [fillLevel, setFillLevel] = useState<number>(50); // 0 to 100%
-  const [solutionIdx, setSolutionIdx] = useState<number>(1); // CuSO4 default
+  const [liquidColor, setLiquidColor] = useState<string>('#2563eb');
+  const [liquidOpacity, setLiquidOpacity] = useState<number>(0.7);
 
   if (!isOpen) return null;
-
-  const currentSolution = SOLUTIONS[solutionIdx] ?? SOLUTIONS[0];
 
   // SVG rendering dimensions
   const w = 320;
@@ -44,8 +45,6 @@ export function GlasswareModal({ isOpen, onClose }: GlasswareModalProps) {
   const renderGlassSvg = (): string => {
     const stroke = '#334155';
     const glassFill = 'rgba(241, 245, 249, 0.4)';
-    const liquidColor = currentSolution.color;
-    const liquidOpacity = currentSolution.fillOpacity;
 
     let paths = '';
 
@@ -94,15 +93,26 @@ export function GlasswareModal({ isOpen, onClose }: GlasswareModalProps) {
         const leftX = cx - botW / 2;
         const rightX = cx + botW / 2;
 
-        const liquidH = bodyH * (fillLevel / 100);
+        const liquidH = (bodyH + neckH * 0.7) * (fillLevel / 100);
         const liquidY = botY - liquidH;
-        // Interpolate width at liquid level
-        const frac = 1 - fillLevel / 100;
-        const curW = topW + (botW - topW) * (1 - frac * 0.85);
-        const curLeft = cx - curW / 2;
-        const curRight = cx + curW / 2;
 
         paths = `
+          <defs>
+            <clipPath id="erlenmeyerClip">
+              <path d="
+                M ${cx - topW / 2 + 2} ${topY + 2}
+                L ${cx - topW / 2 + 2} ${topY + neckH}
+                L ${leftX + 2} ${botY - 10}
+                Q ${leftX + 2} ${botY - 2} ${leftX + 15} ${botY - 2}
+                L ${rightX - 15} ${botY - 2}
+                Q ${rightX - 2} ${botY - 2} ${rightX - 2} ${botY - 10}
+                L ${cx + topW / 2 - 2} ${topY + neckH}
+                L ${cx + topW / 2 - 2} ${topY + 2}
+                Z
+              "/>
+            </clipPath>
+          </defs>
+
           <!-- Glass Body -->
           <path d="
             M ${cx - topW / 2 - 4} ${topY}
@@ -117,18 +127,11 @@ export function GlasswareModal({ isOpen, onClose }: GlasswareModalProps) {
             L ${cx + topW / 2} ${topY}
           " fill="${glassFill}" stroke="${stroke}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 
-          <!-- Liquid -->
+          <!-- Liquid perfectly conforming to conical walls via clipPath -->
           ${
             fillLevel > 0
-              ? `<path d="
-              M ${curLeft} ${liquidY}
-              Q ${cx} ${liquidY + 3} ${curRight} ${liquidY}
-              L ${rightX - 4} ${botY - 8}
-              Q ${rightX} ${botY - 3} ${rightX - 15} ${botY - 3}
-              L ${leftX + 15} ${botY - 3}
-              Q ${leftX} ${botY - 3} ${leftX + 4} ${botY - 8}
-              Z
-            " fill="${liquidColor}" opacity="${liquidOpacity}"/>`
+              ? `<rect x="${leftX - 10}" y="${liquidY}" width="${botW + 20}" height="${botY - liquidY + 5}" fill="${liquidColor}" opacity="${liquidOpacity}" clip-path="url(#erlenmeyerClip)"/>
+                 <line x1="${leftX}" y1="${liquidY}" x2="${rightX}" y2="${liquidY}" stroke="${liquidColor}" stroke-width="2.5" clip-path="url(#erlenmeyerClip)"/>`
               : ''
           }
 
@@ -182,25 +185,47 @@ export function GlasswareModal({ isOpen, onClose }: GlasswareModalProps) {
         const topW = 34;
         const r = 85;
         const sphereCY = 230;
+        // Exact geometric intersection between neck vertical line x = cx ± (topW/2) and sphere
+        const dy = Math.sqrt(r * r - (topW / 2) * (topW / 2));
+        const neckEndY = sphereCY - dy; // ~146.7, exactly on the sphere surface
+        const totalH = (sphereCY + r) - 50;
+        const liquidH = totalH * (fillLevel / 100);
+        const liquidY = (sphereCY + r) - liquidH;
 
         paths = `
+          <defs>
+            <clipPath id="flaskInnerClip">
+              <path d="
+                M ${cx - topW / 2 + 2} 52
+                L ${cx - topW / 2 + 2} ${neckEndY}
+                A ${r - 2} ${r - 2} 0 1 0 ${cx + topW / 2 - 2} ${neckEndY}
+                L ${cx + topW / 2 - 2} 52
+                Z
+              "/>
+            </clipPath>
+          </defs>
+
           <!-- Rim -->
           <line x1="${cx - topW / 2 - 4}" y1="50" x2="${cx + topW / 2 + 4}" y2="50" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
-          <!-- Neck -->
-          <line x1="${cx - topW / 2}" y1="50" x2="${cx - topW / 2}" y2="155" stroke="${stroke}" stroke-width="4"/>
-          <line x1="${cx + topW / 2}" y1="50" x2="${cx + topW / 2}" y2="155" stroke="${stroke}" stroke-width="4"/>
-          <!-- Sphere Body -->
-          <circle cx="${cx}" cy="${sphereCY}" r="${r}" fill="${glassFill}" stroke="${stroke}" stroke-width="4"/>
           
-          <!-- Liquid in Sphere -->
+          <!-- Unified Neck and Sphere Body (No lines cutting into sphere!) -->
+          <path d="
+            M ${cx - topW / 2} 50
+            L ${cx - topW / 2} ${neckEndY}
+            A ${r} ${r} 0 1 0 ${cx + topW / 2} ${neckEndY}
+            L ${cx + topW / 2} 50
+          " fill="${glassFill}" stroke="${stroke}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          
+          <!-- Liquid in Sphere & Neck without artifacts -->
           ${
             fillLevel > 0
-              ? `<clipPath id="flaskClip"><circle cx="${cx}" cy="${sphereCY}" r="${r - 3}"/></clipPath>
-                 <rect x="${cx - r}" y="${sphereCY + r - (2 * r * fillLevel) / 100}" width="${2 * r}" height="${2 * r}" fill="${liquidColor}" opacity="${liquidOpacity}" clip-path="url(#flaskClip)"/>`
+              ? `<rect x="${cx - r - 5}" y="${liquidY}" width="${2 * r + 10}" height="${sphereCY + r - liquidY + 5}" fill="${liquidColor}" opacity="${liquidOpacity}" clip-path="url(#flaskInnerClip)"/>
+                 <line x1="${cx - r}" y1="${liquidY}" x2="${cx + r}" y2="${liquidY}" stroke="${liquidColor}" stroke-width="2.5" clip-path="url(#flaskInnerClip)"/>`
               : ''
           }
           <!-- Calibration line on neck -->
           <line x1="${cx - topW / 2 + 4}" y1="100" x2="${cx + topW / 2 - 4}" y2="100" stroke="#ef4444" stroke-width="2"/>
+          <text x="${cx + topW / 2 + 6}" y="104" fill="#ef4444" font-size="10" font-family="sans-serif">250 mL</text>
         `;
         break;
       }
@@ -378,20 +403,67 @@ export function GlasswareModal({ isOpen, onClose }: GlasswareModalProps) {
                   </div>
                 </div>
 
-                {/* Solution Colors */}
-                <span className="glassware-group-label">Cor da Solução / Reagente:</span>
-                <div className="solution-colors-list">
-                  {SOLUTIONS.map((sol, idx) => (
-                    <button
-                      key={sol.label}
-                      type="button"
-                      className={`solution-color-row ${solutionIdx === idx ? 'active' : ''}`}
-                      onClick={() => setSolutionIdx(idx)}
-                    >
-                      <span className="sol-color-preview" style={{ backgroundColor: sol.color }} />
-                      <span className="sol-label">{sol.label}</span>
-                    </button>
-                  ))}
+                {/* Free Color Picker, Hex Input & Opacity Slider */}
+                <div className="glassware-color-section">
+                  <div className="slider-header" style={{ marginBottom: '8px' }}>
+                    <span className="glassware-group-label" style={{ margin: 0 }}>Cor do Reagente:</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <input
+                        type="color"
+                        value={liquidColor}
+                        onChange={(e) => setLiquidColor(e.target.value)}
+                        className="chem-color-picker-input"
+                        title="Seletor livre de cores"
+                      />
+                      <input
+                        type="text"
+                        value={liquidColor}
+                        onChange={(e) => setLiquidColor(e.target.value)}
+                        className="chem-hex-input"
+                        maxLength={7}
+                        placeholder="#2563eb"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Opacity Slider */}
+                  <div className="slider-header" style={{ marginTop: '10px' }}>
+                    <span className="glassware-group-label" style={{ margin: 0 }}>Opacidade / Concentração:</span>
+                    <strong>{Math.round(liquidOpacity * 100)}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="10"
+                    max="100"
+                    value={Math.round(liquidOpacity * 100)}
+                    onChange={(e) => setLiquidOpacity(Number(e.target.value) / 100)}
+                    className="chem-range-slider"
+                  />
+
+                  {/* Quick-pick Palette */}
+                  <div className="glassware-group-label" style={{ marginTop: '12px', marginBottom: '6px', fontSize: '11px' }}>
+                    Paleta Rápida de Soluções:
+                  </div>
+                  <div className="solution-swatches-grid">
+                    {COLOR_PRESETS.map((sol) => {
+                      const isSelected = liquidColor.toLowerCase() === sol.color.toLowerCase();
+                      return (
+                        <button
+                          key={sol.label}
+                          type="button"
+                          className={`solution-swatch-chip ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            setLiquidColor(sol.color);
+                            setLiquidOpacity(sol.opacity);
+                          }}
+                          title={`${sol.label} (${sol.color})`}
+                        >
+                          <span className="sol-color-preview" style={{ backgroundColor: sol.color }} />
+                          <span className="sol-swatch-name">{sol.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </>
             )}

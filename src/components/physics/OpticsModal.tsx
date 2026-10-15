@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, Plus, Sun } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { X, Plus, Sun, Eye, Compass } from 'lucide-react';
 import { insertPhysicsSvg } from './insertPhysicsElement';
 
 interface OpticsModalProps {
@@ -7,321 +7,437 @@ interface OpticsModalProps {
   onClose: () => void;
 }
 
-type OpticsApparatus =
-  | 'plane-mirror'
-  | 'concave-mirror'
-  | 'convex-mirror'
-  | 'converging-lens'
-  | 'diverging-lens'
-  | 'snell-refraction'
-  | 'prism-dispersion';
+type OpticsTab = 'bench' | 'discrete';
+type OpticalDevice = 'concave-mirror' | 'convex-mirror' | 'plane-mirror' | 'converging-lens' | 'diverging-lens';
+type DiscreteKind = 'mirror-plane' | 'mirror-concave' | 'mirror-convex' | 'lens-converging' | 'lens-diverging' | 'prism';
 
 export function OpticsModal({ isOpen, onClose }: OpticsModalProps) {
-  const [apparatus, setApparatus] = useState<OpticsApparatus>('concave-mirror');
-  const [showRays, setShowRays] = useState<boolean>(true);
+  const [tab, setTab] = useState<OpticsTab>('bench');
+
+  // --- Interactive Bench State ---
+  const [device, setDevice] = useState<OpticalDevice>('concave-mirror');
+  const [objectP, setObjectP] = useState<number>(180); // Distance p from optical center (40 to 280)
+  const [objectH, setObjectH] = useState<number>(50); // Height ho (20 to 80)
+  const [focalLength, setFocalLength] = useState<number>(90); // Focal distance f (50 to 130)
+
+  // --- Discrete Optics Shapes State ---
+  const [discreteKind, setDiscreteKind] = useState<DiscreteKind>('mirror-concave');
+  const [discreteLength, setDiscreteLength] = useState<number>(200);
 
   if (!isOpen) return null;
 
-  const w = 460;
-  const h = 340;
+  // Real-time Gauss Equation & Image Classification
+  const opticsCalc = useMemo(() => {
+    const f =
+      device === 'concave-mirror' || device === 'converging-lens'
+        ? focalLength
+        : device === 'convex-mirror' || device === 'diverging-lens'
+        ? -focalLength
+        : Infinity; // Plane mirror
 
-  const renderOpticsSvg = (): string => {
-    let body = '';
+    if (device === 'plane-mirror') {
+      return {
+        pPrime: -objectP,
+        hPrime: objectH,
+        magnification: 1,
+        nature: 'Virtual' as const,
+        orientation: 'Direita' as const,
+        size: 'Igual' as const,
+        isImproper: false,
+        summary: 'Imagem Virtual, Direita e de Mesmo Tamanho (simétrica ao espelho)',
+      };
+    }
 
-    switch (apparatus) {
-      case 'plane-mirror': {
-        const my = 220;
-        body = `
-          <!-- Mirror line and rear hatching -->
-          <line x1="50" y1="${my}" x2="410" y2="${my}" stroke="#0f172a" stroke-width="4"/>
-          <!-- Hatching on bottom of mirror -->
-          ${Array.from({ length: 24 })
-            .map((_, i) => `<line x1="${60 + i * 14}" y1="${my}" x2="${50 + i * 14}" y2="${my + 12}" stroke="#94a3b8" stroke-width="2"/>`)
-            .join('\n')}
+    // Check improper (object placed exactly at focus)
+    if (Math.abs(objectP - f) < 1.5) {
+      return {
+        pPrime: Infinity,
+        hPrime: Infinity,
+        magnification: Infinity,
+        nature: 'Imprópria' as const,
+        orientation: '—' as const,
+        size: 'Infinita' as const,
+        isImproper: true,
+        summary: 'Objeto no Foco: Imagem Imprópria (Raios refletidos/refratados paralelos)',
+      };
+    }
 
-          <!-- Normal Line -->
-          <line x1="230" y1="50" x2="230" y2="${my}" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4"/>
-          <text x="238" y="70" font-size="13" font-weight="bold" fill="#64748b" font-family="sans-serif">Normal (N)</text>
+    // Gauss formula: 1/f = 1/p + 1/p' => p' = (p * f) / (p - f)
+    const pPrime = (objectP * f) / (objectP - f);
+    const magnification = -pPrime / objectP;
+    const hPrime = magnification * objectH;
 
-          <!-- Incident Light Ray -->
-          <line x1="100" y1="90" x2="230" y2="${my}" stroke="#ea580c" stroke-width="3"/>
-          <!-- Incident arrow -->
-          <polygon points="165,155 155,145 160,165" fill="#ea580c"/>
-          <text x="120" y="145" font-size="13" font-weight="bold" fill="#ea580c" font-family="sans-serif">Raio Incidente</text>
+    const nature = pPrime > 0 ? ('Real' as const) : ('Virtual' as const);
+    const orientation = hPrime > 0 ? ('Direita' as const) : ('Invertida' as const);
+    const absMag = Math.abs(magnification);
+    const size = absMag > 1.05 ? ('Maior' as const) : absMag < 0.95 ? ('Menor' as const) : ('Igual' as const);
 
-          <!-- Reflected Light Ray -->
-          <line x1="230" y1="${my}" x2="360" y2="90" stroke="#ea580c" stroke-width="3"/>
-          <polygon points="295,155 300,165 305,145" fill="#ea580c"/>
-          <text x="305" y="145" font-size="13" font-weight="bold" fill="#ea580c" font-family="sans-serif">Raio Refletido</text>
+    let posDesc = '';
+    if (device === 'concave-mirror') {
+      const c = 2 * f;
+      if (objectP > c + 5) posDesc = 'além do Centro de Curvatura (C)';
+      else if (Math.abs(objectP - c) <= 5) posDesc = 'sobre o Centro de Curvatura (C)';
+      else if (objectP > f + 5) posDesc = 'entre o Centro (C) e o Foco (F)';
+      else posDesc = 'entre o Foco (F) e o Vértice (V)';
+    }
 
-          <!-- Angle arcs (i and r) -->
-          <path d="M 230 180 A 40 40 0 0 0 200 190" fill="none" stroke="#2563eb" stroke-width="2"/>
-          <text x="210" y="175" font-size="13" font-weight="bold" fill="#2563eb" font-family="sans-serif">i</text>
+    return {
+      pPrime,
+      hPrime,
+      magnification,
+      nature,
+      orientation,
+      size,
+      isImproper: false,
+      summary: `Imagem ${nature}, ${orientation} e ${size}${posDesc ? ` (Objeto ${posDesc})` : ''}`,
+    };
+  }, [device, objectP, objectH, focalLength]);
 
-          <path d="M 230 180 A 40 40 0 0 1 260 190" fill="none" stroke="#2563eb" stroke-width="2"/>
-          <text x="245" y="175" font-size="13" font-weight="bold" fill="#2563eb" font-family="sans-serif">r</text>
+  // SVG Renderer for Interactive Bench
+  const renderBenchSvg = (): string => {
+    const sw = 500;
+    const sh = 340;
+    const axisY = 170;
+    const vertexX = 350; // Device position along optical axis
+    const stroke = '#0f172a';
 
-          <text x="230" y="300" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">1ª e 2ª Lei da Reflexão: i = r (mesmo plano)</text>
-        `;
-        break;
-      }
+    const p = objectP;
+    const ho = objectH;
+    const f = focalLength;
+    const objX = vertexX - p;
+    const objTopY = axisY - ho;
 
-      case 'concave-mirror': {
-        const cy = 170;
-        const vx = 380;
-        const fx = 280;
-        const cx = 180;
-        const ox = 120; // Object position
+    let deviceSvg = '';
+    let raysSvg = '';
+    let imageSvg = '';
 
-        body = `
-          <!-- Principal Axis -->
-          <line x1="40" y1="${cy}" x2="420" y2="${cy}" stroke="#64748b" stroke-width="2"/>
+    if (device === 'plane-mirror') {
+      const myTop = 50;
+      const myBot = 290;
+      deviceSvg = `
+        <!-- Plane mirror vertical line -->
+        <line x1="${vertexX}" y1="${myTop}" x2="${vertexX}" y2="${myBot}" stroke="${stroke}" stroke-width="4"/>
+        <!-- Rear hatching on right side -->
+        ${Array.from({ length: 18 })
+          .map((_, i) => `<line x1="${vertexX}" y1="${myTop + 10 + i * 13}" x2="${vertexX + 12}" y2="${myTop + 5 + i * 13}" stroke="#94a3b8" stroke-width="2"/>`)
+          .join('\n')}
+      `;
 
-          <!-- Concave Mirror Arc -->
-          <path d="M 370 70 A 240 240 0 0 0 370 270" fill="none" stroke="#0f172a" stroke-width="5"/>
-          <!-- Rear Hatching -->
-          ${Array.from({ length: 11 })
-            .map((_, i) => `<line x1="373" y1="${75 + i * 18}" x2="385" y2="${70 + i * 18}" stroke="#94a3b8" stroke-width="2"/>`)
-            .join('\n')}
+      // Real and Virtual Rays for Plane Mirror
+      const imgX = vertexX + p;
+      const imgTopY = axisY - ho;
 
-          <!-- Points: C, F, V -->
-          <circle cx="${cx}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${cx}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">C</text>
+      raysSvg = `
+        <!-- Ray 1: Horizontal to mirror and reflects back -->
+        <line x1="${objX}" y1="${objTopY}" x2="${vertexX}" y2="${objTopY}" stroke="#ea580c" stroke-width="2.5"/>
+        <line x1="${vertexX}" y1="${objTopY}" x2="${objX - 30}" y2="${objTopY}" stroke="#ea580c" stroke-width="2"/>
+        <line x1="${vertexX}" y1="${objTopY}" x2="${imgX}" y2="${objTopY}" stroke="#ea580c" stroke-width="2" stroke-dasharray="4 4"/>
 
-          <circle cx="${fx}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${fx}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">F</text>
+        <!-- Ray 2: Towards vertex and reflects symmetrically -->
+        <line x1="${objX}" y1="${objTopY}" x2="${vertexX}" y2="${axisY}" stroke="#2563eb" stroke-width="2.5"/>
+        <line x1="${vertexX}" y1="${axisY}" x2="${objX}" y2="${axisY + ho}" stroke="#2563eb" stroke-width="2"/>
+        <line x1="${vertexX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 4"/>
+      `;
 
-          <circle cx="${vx - 10}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${vx - 10}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">V</text>
+      imageSvg = `
+        <line x1="${imgX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="#9333ea" stroke-width="3.5" stroke-dasharray="4 4"/>
+        <polygon points="${imgX},${imgTopY} ${imgX - 5},${imgTopY + 12} ${imgX + 5},${imgTopY + 12}" fill="#9333ea"/>
+        <text x="${imgX}" y="${imgTopY - 10}" font-size="12" font-weight="bold" fill="#9333ea" text-anchor="middle" font-family="sans-serif">Imagem Virtual</text>
+      `;
+    } else if (device === 'concave-mirror' || device === 'convex-mirror') {
+      const isConcave = device === 'concave-mirror';
+      const focusX = isConcave ? vertexX - f : vertexX + f;
+      const centerX = isConcave ? vertexX - 2 * f : vertexX + 2 * f;
 
-          <!-- Real Object Arrow -->
-          <line x1="${ox}" y1="${cy}" x2="${ox}" y2="${cy - 60}" stroke="#16a34a" stroke-width="4"/>
-          <polygon points="${ox},${cy - 60} ${ox - 6},${cy - 50} ${ox + 6},${cy - 50}" fill="#16a34a"/>
-          <text x="${ox - 10}" y="${cy - 65}" font-size="13" font-weight="bold" fill="#16a34a" font-family="sans-serif">Objeto</text>
+      // Arc
+      const arcSweep = isConcave ? '0' : '1';
+      deviceSvg = `
+        <path d="M ${vertexX} 50 A 240 240 0 0 ${arcSweep} ${vertexX} 290" fill="none" stroke="${stroke}" stroke-width="4.5"/>
+        <!-- Rear hatching -->
+        ${Array.from({ length: 15 })
+          .map((_, i) => {
+            const hy = 60 + i * 16;
+            const hx = vertexX + (isConcave ? 2 : -2);
+            const hx2 = isConcave ? hx + 12 : hx - 12;
+            return `<line x1="${hx}" y1="${hy}" x2="${hx2}" y2="${hy - 6}" stroke="#94a3b8" stroke-width="2"/>`;
+          })
+          .join('\n')}
 
-          ${
-            showRays
-              ? `
-            <!-- Ray 1: Parallel to axis, reflects through focus F -->
-            <line x1="${ox}" y1="${cy - 60}" x2="370" y2="${cy - 60}" stroke="#ea580c" stroke-width="2"/>
-            <line x1="370" y1="${cy - 60}" x2="160" y2="${cy + 80}" stroke="#ea580c" stroke-width="2"/>
+        <!-- Points V, F, C -->
+        <circle cx="${vertexX}" cy="${axisY}" r="3.5" fill="${stroke}"/>
+        <text x="${vertexX}" y="${axisY + 18}" font-size="12" font-weight="bold" fill="${stroke}" text-anchor="middle" font-family="sans-serif">V</text>
 
-            <!-- Ray 2: Through center C, reflects back on itself -->
-            <line x1="${ox}" y1="${cy - 60}" x2="370" y2="${cy + 130}" stroke="#ea580c" stroke-width="2"/>
+        ${
+          focusX >= 20 && focusX <= sw - 20
+            ? `<circle cx="${focusX}" cy="${axisY}" r="3.5" fill="${stroke}"/>
+               <text x="${focusX}" y="${axisY + 18}" font-size="12" font-weight="bold" fill="${stroke}" text-anchor="middle" font-family="sans-serif">F</text>`
+            : ''
+        }
 
-            <!-- Real Inverted Image -->
-            <line x1="225" y1="${cy}" x2="225" y2="${cy + 36}" stroke="#dc2626" stroke-width="3"/>
-            <polygon points="225,${cy + 36} 220,${cy + 26} 230,${cy + 26}" fill="#dc2626"/>
-            <text x="232" y="${cy + 40}" font-size="12" font-weight="bold" fill="#dc2626" font-family="sans-serif">Imagem Real</text>
-          `
-              : ''
+        ${
+          centerX >= 20 && centerX <= sw - 20
+            ? `<circle cx="${centerX}" cy="${axisY}" r="3.5" fill="${stroke}"/>
+               <text x="${centerX}" y="${axisY + 18}" font-size="12" font-weight="bold" fill="${stroke}" text-anchor="middle" font-family="sans-serif">C</text>`
+            : ''
+        }
+      `;
+
+      if (!opticsCalc.isImproper) {
+        const pPrime = opticsCalc.pPrime;
+        const hPrime = opticsCalc.hPrime;
+        const imgX = isConcave ? vertexX - pPrime : vertexX + pPrime;
+        const imgTopY = axisY - hPrime;
+
+        if (isConcave) {
+          // Ray 1: Parallel to axis, reflects through focus F
+          raysSvg = `
+            <line x1="${objX}" y1="${objTopY}" x2="${vertexX}" y2="${objTopY}" stroke="#ea580c" stroke-width="2.5"/>
+            <line x1="${vertexX}" y1="${objTopY}" x2="${imgX}" y2="${imgTopY}" stroke="#ea580c" stroke-width="2"/>
+            <!-- Ray 2: Towards vertex, reflects symmetrically -->
+            <line x1="${objX}" y1="${objTopY}" x2="${vertexX}" y2="${axisY}" stroke="#2563eb" stroke-width="2.5"/>
+            <line x1="${vertexX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="#2563eb" stroke-width="2"/>
+          `;
+
+          if (p < f) {
+            // Virtual image behind mirror: dashed extensions
+            raysSvg += `
+              <line x1="${vertexX}" y1="${objTopY}" x2="${imgX}" y2="${imgTopY}" stroke="#ea580c" stroke-width="2" stroke-dasharray="4 4"/>
+              <line x1="${vertexX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 4"/>
+            `;
           }
+        } else {
+          // Convex mirror: reflected ray diverges, extension passes through F
+          raysSvg = `
+            <line x1="${objX}" y1="${objTopY}" x2="${vertexX}" y2="${objTopY}" stroke="#ea580c" stroke-width="2.5"/>
+            <line x1="${vertexX}" y1="${objTopY}" x2="${vertexX - 70}" y2="${objTopY - 50}" stroke="#ea580c" stroke-width="2"/>
+            <line x1="${vertexX}" y1="${objTopY}" x2="${focusX}" y2="${axisY}" stroke="#ea580c" stroke-width="2" stroke-dasharray="4 4"/>
 
-          <text x="230" y="320" font-size="12" fill="#64748b" text-anchor="middle" font-family="sans-serif">Espelho Côncavo: Objeto além de C → Imagem real, invertida e menor</text>
+            <line x1="${objX}" y1="${objTopY}" x2="${vertexX}" y2="${axisY}" stroke="#2563eb" stroke-width="2.5"/>
+            <line x1="${vertexX}" y1="${axisY}" x2="${vertexX - 70}" y2="${axisY + ho}" stroke="#2563eb" stroke-width="2"/>
+            <line x1="${vertexX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 4"/>
+          `;
+        }
+
+        // Image Arrow
+        const isReal = opticsCalc.nature === 'Real';
+        imageSvg = `
+          <line x1="${imgX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="${isReal ? '#dc2626' : '#9333ea'}" stroke-width="3.5" ${isReal ? '' : 'stroke-dasharray="4 4"'}/>
+          <polygon points="${imgX},${imgTopY} ${imgX - 5},${imgTopY + (hPrime > 0 ? 10 : -10)} ${imgX + 5},${imgTopY + (hPrime > 0 ? 10 : -10)}" fill="${isReal ? '#dc2626' : '#9333ea'}"/>
+          <text x="${imgX}" y="${hPrime > 0 ? imgTopY - 8 : imgTopY + 18}" font-size="11" font-weight="bold" fill="${isReal ? '#dc2626' : '#9333ea'}" text-anchor="middle" font-family="sans-serif">${isReal ? 'Imagem Real' : 'Imagem Virtual'}</text>
         `;
-        break;
       }
+    } else {
+      // Lenses (Converging or Diverging)
+      const isConv = device === 'converging-lens';
+      const lensX = 250;
+      const objLX = lensX - p;
+      const f1 = lensX - f;
+      const f2 = lensX + f;
 
-      case 'convex-mirror': {
-        const cy = 170;
-        const vx = 240;
-        const fx = 320;
-        const cx = 400;
+      deviceSvg = `
+        <!-- Lens Axis Line -->
+        <line x1="${lensX}" y1="50" x2="${lensX}" y2="290" stroke="${stroke}" stroke-width="3.5"/>
+        <!-- Converging / Diverging Arrow tips -->
+        ${
+          isConv
+            ? `
+          <polygon points="${lensX},45 ${lensX - 10},65 ${lensX + 10},65" fill="${stroke}"/>
+          <polygon points="${lensX},295 ${lensX - 10},275 ${lensX + 10},275" fill="${stroke}"/>
+        `
+            : `
+          <polygon points="${lensX},65 ${lensX - 10},45 ${lensX + 10},45" fill="${stroke}"/>
+          <polygon points="${lensX},275 ${lensX - 10},295 ${lensX + 10},295" fill="${stroke}"/>
+        `
+        }
 
-        body = `
-          <!-- Principal Axis -->
-          <line x1="40" y1="${cy}" x2="420" y2="${cy}" stroke="#64748b" stroke-width="2"/>
+        <circle cx="${lensX}" cy="${axisY}" r="3.5" fill="${stroke}"/>
+        <text x="${lensX}" y="${axisY + 18}" font-size="12" font-weight="bold" fill="${stroke}" text-anchor="middle" font-family="sans-serif">O</text>
 
-          <!-- Convex Mirror Arc -->
-          <path d="M 230 70 A 240 240 0 0 1 230 270" fill="none" stroke="#0f172a" stroke-width="5"/>
-          <!-- Rear Hatching on right side -->
-          ${Array.from({ length: 11 })
-            .map((_, i) => `<line x1="233" y1="${75 + i * 18}" x2="245" y2="${70 + i * 18}" stroke="#94a3b8" stroke-width="2"/>`)
-            .join('\n')}
+        <circle cx="${f1}" cy="${axisY}" r="3.5" fill="${stroke}"/>
+        <text x="${f1}" y="${axisY + 18}" font-size="12" font-weight="bold" fill="${stroke}" text-anchor="middle" font-family="sans-serif">F₁</text>
 
-          <!-- Points: V, F, C -->
-          <circle cx="${vx - 10}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${vx - 10}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">V</text>
+        <circle cx="${f2}" cy="${axisY}" r="3.5" fill="${stroke}"/>
+        <text x="${f2}" y="${axisY + 18}" font-size="12" font-weight="bold" fill="${stroke}" text-anchor="middle" font-family="sans-serif">F₂</text>
+      `;
 
-          <circle cx="${fx}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${fx}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">F</text>
+      if (!opticsCalc.isImproper) {
+        const pPrime = opticsCalc.pPrime;
+        const hPrime = opticsCalc.hPrime;
+        const imgX = lensX + pPrime;
+        const imgTopY = axisY - hPrime;
 
-          <circle cx="${cx}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${cx}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">C</text>
+        raysSvg = `
+          <!-- Ray 1: Parallel to axis, refracts through F2 -->
+          <line x1="${objLX}" y1="${objTopY}" x2="${lensX}" y2="${objTopY}" stroke="#ea580c" stroke-width="2.5"/>
+          <line x1="${lensX}" y1="${objTopY}" x2="${imgX}" y2="${imgTopY}" stroke="#ea580c" stroke-width="2"/>
 
-          <!-- Object Arrow on left -->
-          <line x1="100" y1="${cy}" x2="100" y2="${cy - 70}" stroke="#16a34a" stroke-width="4"/>
-          <polygon points="100,${cy - 70} 94,${cy - 60} 106,${cy - 60}" fill="#16a34a"/>
-          <text x="75" y="${cy - 75}" font-size="13" font-weight="bold" fill="#16a34a" font-family="sans-serif">Objeto</text>
-
-          <!-- Virtual Image -->
-          <line x1="270" y1="${cy}" x2="270" y2="${cy - 30}" stroke="#dc2626" stroke-width="3" stroke-dasharray="3 3"/>
-          <polygon points="270,${cy - 30} 265,${cy - 22} 275,${cy - 22}" fill="#dc2626"/>
-          <text x="280" y="${cy - 32}" font-size="12" font-weight="bold" fill="#dc2626" font-family="sans-serif">Imagem Virtual</text>
-
-          <text x="230" y="320" font-size="12" fill="#64748b" text-anchor="middle" font-family="sans-serif">Espelho Convexo: Imagem sempre virtual, direita e menor (retrovisores)</text>
+          <!-- Ray 2: Through optical center, passes without deflection -->
+          <line x1="${objLX}" y1="${objTopY}" x2="${imgX}" y2="${imgTopY}" stroke="#2563eb" stroke-width="2.5"/>
         `;
-        break;
-      }
 
-      case 'converging-lens': {
-        const cx = 230;
-        const cy = 170;
-        const f = 90;
+        if (!isConv || p < f) {
+          raysSvg += `
+            <line x1="${lensX}" y1="${objTopY}" x2="${imgX}" y2="${imgTopY}" stroke="#ea580c" stroke-width="2" stroke-dasharray="4 4"/>
+          `;
+        }
 
-        body = `
-          <!-- Optical Axis -->
-          <line x1="40" y1="${cy}" x2="420" y2="${cy}" stroke="#64748b" stroke-width="2"/>
-
-          <!-- Converging Lens Symbol (Double arrow vertical) -->
-          <line x1="${cx}" y1="50" x2="${cx}" y2="290" stroke="#0284c7" stroke-width="4"/>
-          <!-- Top Arrow -->
-          <polygon points="${cx},50 ${cx - 8},65 ${cx + 8},65" fill="#0284c7"/>
-          <!-- Bottom Arrow -->
-          <polygon points="${cx},290 ${cx - 8},275 ${cx + 8},275" fill="#0284c7"/>
-
-          <!-- Foci: F, F' -->
-          <circle cx="${cx - f}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${cx - f}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">F</text>
-
-          <circle cx="${cx + f}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${cx + f}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">F'</text>
-
-          <!-- Object -->
-          <line x1="${cx - f * 1.6}" y1="${cy}" x2="${cx - f * 1.6}" y2="${cy - 60}" stroke="#16a34a" stroke-width="4"/>
-          <polygon points="${cx - f * 1.6},${cy - 60} ${cx - f * 1.6 - 6},${cy - 50} ${cx - f * 1.6 + 6},${cy - 50}" fill="#16a34a"/>
-
-          ${
-            showRays
-              ? `
-            <!-- Parallel ray -> through F' -->
-            <line x1="${cx - f * 1.6}" y1="${cy - 60}" x2="${cx}" y2="${cy - 60}" stroke="#ea580c" stroke-width="2"/>
-            <line x1="${cx}" y1="${cy - 60}" x2="${cx + f * 2}" y2="${cy + 75}" stroke="#ea580c" stroke-width="2"/>
-
-            <!-- Central ray -> straight through center -->
-            <line x1="${cx - f * 1.6}" y1="${cy - 60}" x2="${cx + f * 2}" y2="${cy + 75}" stroke="#ea580c" stroke-width="2"/>
-
-            <!-- Real Inverted Image -->
-            <line x1="${cx + f * 1.8}" y1="${cy}" x2="${cx + f * 1.8}" y2="${cy + 68}" stroke="#dc2626" stroke-width="3"/>
-            <polygon points="${cx + f * 1.8},${cy + 68} ${cx + f * 1.8 - 6},${cy + 58} ${cx + f * 1.8 + 6},${cy + 58}" fill="#dc2626"/>
-            <text x="${cx + f * 1.8 + 8}" y="${cy + 70}" font-size="12" font-weight="bold" fill="#dc2626" font-family="sans-serif">Imagem Real</text>
-          `
-              : ''
-          }
-
-          <text x="230" y="320" font-size="12" fill="#64748b" text-anchor="middle" font-family="sans-serif">Lente Convergente (Biconvexa / Bordas Finas)</text>
+        const isReal = opticsCalc.nature === 'Real';
+        imageSvg = `
+          <line x1="${imgX}" y1="${axisY}" x2="${imgX}" y2="${imgTopY}" stroke="${isReal ? '#dc2626' : '#9333ea'}" stroke-width="3.5" ${isReal ? '' : 'stroke-dasharray="4 4"'}/>
+          <polygon points="${imgX},${imgTopY} ${imgX - 5},${imgTopY + (hPrime > 0 ? 10 : -10)} ${imgX + 5},${imgTopY + (hPrime > 0 ? 10 : -10)}" fill="${isReal ? '#dc2626' : '#9333ea'}"/>
+          <text x="${imgX}" y="${hPrime > 0 ? imgTopY - 8 : imgTopY + 18}" font-size="11" font-weight="bold" fill="${isReal ? '#dc2626' : '#9333ea'}" text-anchor="middle" font-family="sans-serif">${isReal ? 'Imagem Real' : 'Imagem Virtual'}</text>
         `;
-        break;
-      }
-
-      case 'diverging-lens': {
-        const cx = 230;
-        const cy = 170;
-        body = `
-          <!-- Optical Axis -->
-          <line x1="40" y1="${cy}" x2="420" y2="${cy}" stroke="#64748b" stroke-width="2"/>
-
-          <!-- Diverging Lens Symbol (Inverted arrows vertical) -->
-          <line x1="${cx}" y1="50" x2="${cx}" y2="290" stroke="#0284c7" stroke-width="4"/>
-          <!-- Top Arrow Inverted -->
-          <polygon points="${cx},65 ${cx - 8},50 ${cx + 8},50" fill="#0284c7"/>
-          <!-- Bottom Arrow Inverted -->
-          <polygon points="${cx},275 ${cx - 8},290 ${cx + 8},290" fill="#0284c7"/>
-
-          <circle cx="${cx - 80}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${cx - 80}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">F'</text>
-
-          <circle cx="${cx + 80}" cy="${cy}" r="4" fill="#0f172a"/>
-          <text x="${cx + 80}" y="${cy + 22}" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">F</text>
-
-          <text x="230" y="320" font-size="12" fill="#64748b" text-anchor="middle" font-family="sans-serif">Lente Divergente (Bicôncava / Bordas Espessas) → Imagem sempre virtual e menor</text>
-        `;
-        break;
-      }
-
-      case 'snell-refraction': {
-        const cy = 170;
-        body = `
-          <!-- Interface between Medium 1 (air) and Medium 2 (water/glass) -->
-          <line x1="40" y1="${cy}" x2="420" y2="${cy}" stroke="#1e293b" stroke-width="3"/>
-          <rect x="40" y="${cy}" width="380" height="120" fill="#e0f2fe" opacity="0.6"/>
-
-          <text x="60" y="${cy - 20}" font-size="13" font-weight="bold" fill="#475569" font-family="sans-serif">Meio 1: Ar (n₁ ≈ 1.0)</text>
-          <text x="60" y="${cy + 30}" font-size="13" font-weight="bold" fill="#0369a1" font-family="sans-serif">Meio 2: Água / Vidro (n₂ > n₁)</text>
-
-          <!-- Normal Line -->
-          <line x1="230" y1="40" x2="230" y2="290" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4"/>
-          <text x="238" y="60" font-size="13" font-weight="bold" fill="#64748b" font-family="sans-serif">Normal</text>
-
-          <!-- Incident Ray (Air) -->
-          <line x1="90" y1="60" x2="230" y2="${cy}" stroke="#ea580c" stroke-width="3"/>
-          <polygon points="160,115 150,105 155,125" fill="#ea580c"/>
-
-          <!-- Refracted Ray (Water - bends closer to normal) -->
-          <line x1="230" y1="${cy}" x2="310" y2="280" stroke="#ea580c" stroke-width="3"/>
-          <polygon points="270,225 275,235 280,215" fill="#ea580c"/>
-
-          <!-- Angle Arcs -->
-          <text x="200" y="${cy - 25}" font-size="14" font-weight="bold" fill="#2563eb" font-family="sans-serif">θ₁</text>
-          <text x="245" y="${cy + 35}" font-size="14" font-weight="bold" fill="#2563eb" font-family="sans-serif">θ₂</text>
-
-          <text x="230" y="320" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">Lei de Snell-Descartes: n₁ · sen(θ₁) = n₂ · sen(θ₂)</text>
-        `;
-        break;
-      }
-
-      case 'prism-dispersion': {
-        const cx = 200;
-        const cy = 160;
-        body = `
-          <!-- Glass Prism Triangle -->
-          <polygon points="${cx - 80},${cy + 90} ${cx + 80},${cy + 90} ${cx},${cy - 80}" fill="#f1f5f9" stroke="#0284c7" stroke-width="3"/>
-
-          <!-- Incident White Light Ray -->
-          <line x1="40" y1="${cy + 50}" x2="${cx - 40}" y2="${cy + 15}" stroke="#94a3b8" stroke-width="4"/>
-          <text x="50" y="${cy + 35}" font-size="13" font-weight="bold" fill="#64748b" font-family="sans-serif">Luz Branca</text>
-
-          <!-- Dispersed Colors Spectrum -->
-          <!-- Red (bends least) -->
-          <line x1="${cx - 40}" y1="${cy + 15}" x2="${cx + 30}" y2="${cy + 25}" stroke="#ef4444" stroke-width="2"/>
-          <line x1="${cx + 30}" y1="${cy + 25}" x2="420" y2="${cy - 10}" stroke="#ef4444" stroke-width="2.5"/>
-          <text x="425" y="${cy - 6}" font-size="11" font-weight="bold" fill="#ef4444" font-family="sans-serif">Vermelho</text>
-
-          <!-- Orange -->
-          <line x1="${cx + 30}" y1="${cy + 28}" x2="420" y2="${cy + 10}" stroke="#f97316" stroke-width="2"/>
-
-          <!-- Yellow -->
-          <line x1="${cx + 30}" y1="${cy + 32}" x2="420" y2="${cy + 30}" stroke="#eab308" stroke-width="2"/>
-
-          <!-- Green -->
-          <line x1="${cx + 30}" y1="${cy + 36}" x2="420" y2="${cy + 50}" stroke="#10b981" stroke-width="2"/>
-
-          <!-- Blue -->
-          <line x1="${cx + 30}" y1="${cy + 40}" x2="420" y2="${cy + 70}" stroke="#3b82f6" stroke-width="2"/>
-
-          <!-- Violet (bends most) -->
-          <line x1="${cx - 40}" y1="${cy + 15}" x2="${cx + 30}" y2="${cy + 44}" stroke="#8b5cf6" stroke-width="2"/>
-          <line x1="${cx + 30}" y1="${cy + 44}" x2="420" y2="${cy + 90}" stroke="#8b5cf6" stroke-width="2.5"/>
-          <text x="425" y="${cy + 94}" font-size="11" font-weight="bold" fill="#8b5cf6" font-family="sans-serif">Violeta</text>
-
-          <text x="230" y="320" font-size="12" fill="#64748b" text-anchor="middle" font-family="sans-serif">Dispersão Luminosa (Índice de refração depende da frequência)</text>
-        `;
-        break;
       }
     }
 
+    const realObjX = device.includes('lens') ? 250 - p : objX;
     return `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
-        <rect width="${w}" height="${h}" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
-        ${body}
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sw} ${sh}" width="${sw}" height="${sh}">
+        <!-- Optical Principal Axis -->
+        <line x1="20" y1="${axisY}" x2="${sw - 20}" y2="${axisY}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 5"/>
+
+        ${deviceSvg}
+        ${raysSvg}
+
+        <!-- Object Arrow (Green) -->
+        <line x1="${realObjX}" y1="${axisY}" x2="${realObjX}" y2="${objTopY}" stroke="#16a34a" stroke-width="3.5"/>
+        <polygon points="${realObjX},${objTopY} ${realObjX - 6},${objTopY + 12} ${realObjX + 6},${objTopY + 12}" fill="#16a34a"/>
+        <text x="${realObjX}" y="${objTopY - 8}" font-size="12" font-weight="bold" fill="#16a34a" text-anchor="middle" font-family="sans-serif">Objeto</text>
+
+        ${imageSvg}
+
+        <!-- Bottom Pedagogical Diagnostic Badge -->
+        <rect x="20" y="300" width="${sw - 40}" height="30" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+        <text x="${sw / 2}" y="320" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle" font-family="sans-serif">
+          ${opticsCalc.summary}
+        </text>
       </svg>
     `;
   };
 
+  // SVG Renderer for Discrete Mirror / Lens Elements
+  const renderDiscreteSvg = (): { svg: string; w: number; h: number } => {
+    const len = discreteLength;
+    const stroke = '#0f172a';
+
+    switch (discreteKind) {
+      case 'mirror-plane': {
+        const svgW = 60;
+        const svgH = len + 40;
+        const x = 30;
+        const hatches = Array.from({ length: Math.floor(len / 14) })
+          .map((_, i) => `<line x1="${x}" y1="${20 + i * 14}" x2="${x + 12}" y2="${20 + i * 14 - 6}" stroke="#94a3b8" stroke-width="2"/>`)
+          .join('\n');
+
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+            <line x1="${x}" y1="15" x2="${x}" y2="${len + 25}" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
+            ${hatches}
+          </svg>
+        `;
+        return { svg, w: svgW, h: svgH };
+      }
+
+      case 'mirror-concave': {
+        const svgW = 120;
+        const svgH = len + 40;
+        const cy = svgH / 2;
+        const vx = 90;
+        const r = 260;
+
+        const hatches = Array.from({ length: 12 })
+          .map((_, i) => `<line x1="${vx}" y1="${25 + i * 18}" x2="${vx + 14}" y2="${25 + i * 18 - 8}" stroke="#94a3b8" stroke-width="2"/>`)
+          .join('\n');
+
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+            <path d="M ${vx} 20 A ${r} ${r} 0 0 0 ${vx} ${len + 20}" fill="none" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/>
+            ${hatches}
+            <!-- Axis line and Vertex -->
+            <line x1="10" y1="${cy}" x2="${vx}" y2="${cy}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle cx="${vx}" cy="${cy}" r="3.5" fill="${stroke}"/>
+            <text x="${vx - 14}" y="${cy - 6}" font-size="11" font-weight="bold" fill="${stroke}" font-family="sans-serif">V</text>
+          </svg>
+        `;
+        return { svg, w: svgW, h: svgH };
+      }
+
+      case 'mirror-convex': {
+        const svgW = 120;
+        const svgH = len + 40;
+        const cy = svgH / 2;
+        const vx = 40;
+        const r = 260;
+
+        const hatches = Array.from({ length: 12 })
+          .map((_, i) => `<line x1="${vx}" y1="${25 + i * 18}" x2="${vx - 14}" y2="${25 + i * 18 - 8}" stroke="#94a3b8" stroke-width="2"/>`)
+          .join('\n');
+
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+            <path d="M ${vx} 20 A ${r} ${r} 0 0 1 ${vx} ${len + 20}" fill="none" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/>
+            ${hatches}
+            <line x1="${vx}" y1="${cy}" x2="${svgW - 10}" y2="${cy}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle cx="${vx}" cy="${cy}" r="3.5" fill="${stroke}"/>
+            <text x="${vx + 10}" y="${cy - 6}" font-size="11" font-weight="bold" fill="${stroke}" font-family="sans-serif">V</text>
+          </svg>
+        `;
+        return { svg, w: svgW, h: svgH };
+      }
+
+      case 'lens-converging': {
+        const svgW = 60;
+        const svgH = len + 40;
+        const x = 30;
+
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+            <line x1="${x}" y1="20" x2="${x}" y2="${len + 20}" stroke="${stroke}" stroke-width="3.5"/>
+            <polygon points="${x},12 ${x - 10},30 ${x + 10},30" fill="${stroke}"/>
+            <polygon points="${x},${len + 28} ${x - 10},${len + 10} ${x + 10},${len + 10}" fill="${stroke}"/>
+          </svg>
+        `;
+        return { svg, w: svgW, h: svgH };
+      }
+
+      case 'lens-diverging': {
+        const svgW = 60;
+        const svgH = len + 40;
+        const x = 30;
+
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+            <line x1="${x}" y1="20" x2="${x}" y2="${len + 20}" stroke="${stroke}" stroke-width="3.5"/>
+            <polygon points="${x},30 ${x - 10},12 ${x + 10},12" fill="${stroke}"/>
+            <polygon points="${x},${len + 10} ${x - 10},${len + 28} ${x + 10},${len + 28}" fill="${stroke}"/>
+          </svg>
+        `;
+        return { svg, w: svgW, h: svgH };
+      }
+
+      case 'prism': {
+        const svgW = 180;
+        const svgH = 160;
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+            <polygon points="90,20 25,140 155,140" fill="rgba(241, 245, 249, 0.5)" stroke="${stroke}" stroke-width="3.5" stroke-linejoin="round"/>
+            <text x="90" y="85" font-size="13" font-weight="bold" fill="#0284c7" text-anchor="middle" font-family="sans-serif">Prisma 60°</text>
+          </svg>
+        `;
+        return { svg, w: svgW, h: svgH };
+      }
+    }
+  };
+
   const handleInsert = () => {
-    const svgCode = renderOpticsSvg();
-    const dataUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
-    insertPhysicsSvg(dataUri, 400, 300);
+    let result: { svg: string; w: number; h: number };
+    if (tab === 'bench') {
+      result = { svg: renderBenchSvg(), w: 500, h: 340 };
+    } else {
+      result = renderDiscreteSvg();
+    }
+    const dataUri = `data:image/svg+xml;utf8,${encodeURIComponent(result.svg)}`;
+    insertPhysicsSvg(dataUri, result.w, result.h);
     onClose();
   };
 
@@ -335,8 +451,8 @@ export function OpticsModal({ isOpen, onClose }: OpticsModalProps) {
               <Sun size={18} />
             </span>
             <div>
-              <h2>Óptica Geométrica & Raios Luminosos</h2>
-              <p>Espelhos planos, esféricos, lentes delgadas, refração pela Lei de Snell e prisma de dispersão</p>
+              <h2>Sala Óptica & Espelhos Interativos</h2>
+              <p>Interaja com o objeto e espelhos em tempo real ou insira componentes ópticos isolados</p>
             </div>
           </div>
           <button type="button" className="chem-modal-close" onClick={onClose} title="Fechar (Esc)">
@@ -344,72 +460,193 @@ export function OpticsModal({ isOpen, onClose }: OpticsModalProps) {
           </button>
         </div>
 
-        <div className="mechanics-modal-body">
-          {/* Left Column: Optics Systems */}
-          <div className="mechanics-left-col">
-            <span className="glassware-group-label">Sistema Óptico:</span>
-            <div className="mechanics-grid-types">
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'concave-mirror' ? 'active' : ''}`}
-                onClick={() => setApparatus('concave-mirror')}
-              >
-                Espelho Côncavo
-              </button>
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'convex-mirror' ? 'active' : ''}`}
-                onClick={() => setApparatus('convex-mirror')}
-              >
-                Espelho Convexo
-              </button>
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'plane-mirror' ? 'active' : ''}`}
-                onClick={() => setApparatus('plane-mirror')}
-              >
-                Espelho Plano
-              </button>
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'converging-lens' ? 'active' : ''}`}
-                onClick={() => setApparatus('converging-lens')}
-              >
-                Lente Convergente
-              </button>
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'diverging-lens' ? 'active' : ''}`}
-                onClick={() => setApparatus('diverging-lens')}
-              >
-                Lente Divergente
-              </button>
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'snell-refraction' ? 'active' : ''}`}
-                onClick={() => setApparatus('snell-refraction')}
-              >
-                Refração (Snell)
-              </button>
-              <button
-                type="button"
-                className={`apparatus-btn ${apparatus === 'prism-dispersion' ? 'active' : ''}`}
-                onClick={() => setApparatus('prism-dispersion')}
-              >
-                Prisma Óptico
-              </button>
-            </div>
+        {/* Tab Switcher */}
+        <div className="chem-controls-bar">
+          <div className="chem-viewmode-group" style={{ width: '100%' }}>
+            <button
+              type="button"
+              className={`chem-pill-btn ${tab === 'bench' ? 'active' : ''}`}
+              onClick={() => setTab('bench')}
+            >
+              <Eye size={14} /> Sala Óptica Interativa (Raios em Tempo Real)
+            </button>
+            <button
+              type="button"
+              className={`chem-pill-btn ${tab === 'discrete' ? 'active' : ''}`}
+              onClick={() => setTab('discrete')}
+            >
+              <Compass size={14} /> Espelhos & Lentes Isolados
+            </button>
+          </div>
+        </div>
 
-            <div className="mechanics-options-box" style={{ marginTop: '12px' }}>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={showRays}
-                  onChange={(e) => setShowRays(e.target.checked)}
-                />
-                <span>Mostrar Raios Notáveis & Imagem</span>
-              </label>
-            </div>
+        <div className="glassware-modal-body">
+          {/* Controls Column */}
+          <div className="glassware-controls-col" style={{ width: '330px', minWidth: '330px' }}>
+            {tab === 'bench' ? (
+              <>
+                <span className="glassware-group-label">Elemento Óptico:</span>
+                <div className="glassware-type-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${device === 'concave-mirror' ? 'active' : ''}`}
+                    onClick={() => setDevice('concave-mirror')}
+                  >
+                    Espelho Côncavo
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${device === 'convex-mirror' ? 'active' : ''}`}
+                    onClick={() => setDevice('convex-mirror')}
+                  >
+                    Espelho Convexo
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${device === 'plane-mirror' ? 'active' : ''}`}
+                    onClick={() => setDevice('plane-mirror')}
+                  >
+                    Espelho Plano
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${device === 'converging-lens' ? 'active' : ''}`}
+                    onClick={() => setDevice('converging-lens')}
+                  >
+                    Lente Convergente
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${device === 'diverging-lens' ? 'active' : ''}`}
+                    onClick={() => setDevice('diverging-lens')}
+                    style={{ gridColumn: 'span 2' }}
+                  >
+                    Lente Divergente
+                  </button>
+                </div>
+
+                {/* Object Distance Slider */}
+                <div className="glassware-slider-wrap">
+                  <div className="slider-header">
+                    <span className="glassware-group-label" style={{ margin: 0 }}>Posição do Objeto (p):</span>
+                    <strong style={{ color: '#16a34a' }}>{objectP} px</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="35"
+                    max="270"
+                    value={objectP}
+                    onChange={(e) => setObjectP(Number(e.target.value))}
+                    className="chem-range-slider"
+                  />
+                  <div className="slider-quick-buttons">
+                    <button type="button" onClick={() => setObjectP(focalLength * 2 + 30)}>Além de C</button>
+                    <button type="button" onClick={() => setObjectP(focalLength * 2)}>No Centro (C)</button>
+                    <button type="button" onClick={() => setObjectP(focalLength * 1.5)}>Entre C e F</button>
+                    <button type="button" onClick={() => setObjectP(focalLength / 2)}>Entre F e V</button>
+                  </div>
+                </div>
+
+                {/* Focal Distance Slider */}
+                {device !== 'plane-mirror' && (
+                  <div className="glassware-slider-wrap">
+                    <div className="slider-header">
+                      <span className="glassware-group-label" style={{ margin: 0 }}>Distância Focal (f):</span>
+                      <strong>{focalLength} px</strong>
+                    </div>
+                    <input
+                      type="range"
+                      min="50"
+                      max="130"
+                      value={focalLength}
+                      onChange={(e) => setFocalLength(Number(e.target.value))}
+                      className="chem-range-slider"
+                    />
+                  </div>
+                )}
+
+                {/* Object Height */}
+                <div className="glassware-slider-wrap">
+                  <div className="slider-header">
+                    <span className="glassware-group-label" style={{ margin: 0 }}>Altura do Objeto (h):</span>
+                    <strong>{objectH} px</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="25"
+                    max="75"
+                    value={objectH}
+                    onChange={(e) => setObjectH(Number(e.target.value))}
+                    className="chem-range-slider"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="glassware-group-label">Componente Óptico Isolado:</span>
+                <div className="glassware-type-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${discreteKind === 'mirror-concave' ? 'active' : ''}`}
+                    onClick={() => setDiscreteKind('mirror-concave')}
+                  >
+                    Espelho Côncavo
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${discreteKind === 'mirror-convex' ? 'active' : ''}`}
+                    onClick={() => setDiscreteKind('mirror-convex')}
+                  >
+                    Espelho Convexo
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${discreteKind === 'mirror-plane' ? 'active' : ''}`}
+                    onClick={() => setDiscreteKind('mirror-plane')}
+                  >
+                    Espelho Plano
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${discreteKind === 'lens-converging' ? 'active' : ''}`}
+                    onClick={() => setDiscreteKind('lens-converging')}
+                  >
+                    Lente Biconvexa
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${discreteKind === 'lens-diverging' ? 'active' : ''}`}
+                    onClick={() => setDiscreteKind('lens-diverging')}
+                  >
+                    Lente Bicôncava
+                  </button>
+                  <button
+                    type="button"
+                    className={`glassware-type-btn ${discreteKind === 'prism' ? 'active' : ''}`}
+                    onClick={() => setDiscreteKind('prism')}
+                  >
+                    Prisma Óptico
+                  </button>
+                </div>
+
+                {discreteKind !== 'prism' && (
+                  <div className="glassware-slider-wrap">
+                    <div className="slider-header">
+                      <span className="glassware-group-label" style={{ margin: 0 }}>Comprimento da Abertura:</span>
+                      <strong>{discreteLength} px</strong>
+                    </div>
+                    <input
+                      type="range"
+                      min="120"
+                      max="320"
+                      value={discreteLength}
+                      onChange={(e) => setDiscreteLength(Number(e.target.value))}
+                      className="chem-range-slider"
+                    />
+                  </div>
+                )}
+              </>
+            )}
 
             <button
               type="button"
@@ -418,15 +655,18 @@ export function OpticsModal({ isOpen, onClose }: OpticsModalProps) {
               style={{ marginTop: 'auto', width: '100%', justifyContent: 'center' }}
             >
               <Plus size={18} />
-              <span>Inserir Diagrama no Quadro</span>
+              <span>{tab === 'bench' ? 'Inserir Traçado no Quadro' : 'Inserir Componente Óptico'}</span>
             </button>
           </div>
 
           {/* Right Column: Visualizer Preview */}
-          <div className="mechanics-right-col">
+          <div className="glassware-preview-col" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div
-              className="mechanics-svg-preview"
-              dangerouslySetInnerHTML={{ __html: renderOpticsSvg() }}
+              className="glassware-svg-container"
+              style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: '320px' }}
+              dangerouslySetInnerHTML={{
+                __html: tab === 'bench' ? renderBenchSvg() : renderDiscreteSvg().svg,
+              }}
             />
           </div>
         </div>

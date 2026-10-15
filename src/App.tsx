@@ -15,12 +15,9 @@ import { AtomModelModal } from './components/chemistry/AtomModelModal';
 import { ReactionsModal } from './components/chemistry/ReactionsModal';
 import { OrganicCompoundModal } from './components/chemistry/OrganicCompoundModal';
 import { GlasswareModal } from './components/chemistry/GlasswareModal';
-import { MolarMassModal } from './components/chemistry/MolarMassModal';
 import { MechanicsModal } from './components/physics/MechanicsModal';
 import { CircuitsModal } from './components/physics/CircuitsModal';
 import { OpticsModal } from './components/physics/OpticsModal';
-import { WavesModal } from './components/physics/WavesModal';
-import { PhysicsCalculatorModal } from './components/physics/PhysicsCalculatorModal';
 import { boardApi } from './canvas/insert';
 import { finishActiveBezier, cancelActiveBezier } from './tools/bezier';
 
@@ -243,10 +240,6 @@ export function App() {
         isOpen={dialog === 'glassware'}
         onClose={() => setDialog(null)}
       />
-      <MolarMassModal
-        isOpen={dialog === 'molar-mass'}
-        onClose={() => setDialog(null)}
-      />
 
       {/* Physics Modals */}
       <MechanicsModal
@@ -259,14 +252,6 @@ export function App() {
       />
       <OpticsModal
         isOpen={dialog === 'physics-optics'}
-        onClose={() => setDialog(null)}
-      />
-      <WavesModal
-        isOpen={dialog === 'physics-waves'}
-        onClose={() => setDialog(null)}
-      />
-      <PhysicsCalculatorModal
-        isOpen={dialog === 'physics-calculator'}
         onClose={() => setDialog(null)}
       />
     </div>

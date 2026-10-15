@@ -31,13 +31,10 @@ import {
   Grid3X3,
   Atom,
   FlaskConical,
-  Scale,
   Flame,
   Weight,
   Zap,
   Sun,
-  Waves,
-  Gauge,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
 import type { ShapeKind, SolidKind } from '../model/types';
@@ -440,17 +437,6 @@ export function Toolbar() {
             >
               <FlaskConical size={20} />
             </button>
-
-            {/* Massa Molar & Estequiometria */}
-            <button
-              type="button"
-              className={`tool-btn chem-tool-btn ${dialog === 'molar-mass' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'molar-mass' ? null : 'molar-mass')}
-              title="Calculadora de Massa Molar & Estequiometria"
-              aria-label="Massa Molar"
-            >
-              <Scale size={20} />
-            </button>
           </>
         ) : discipline === 'physics' ? (
           <>
@@ -459,7 +445,7 @@ export function Toolbar() {
               type="button"
               className={`tool-btn phys-tool-btn ${dialog === 'physics-mechanics' ? 'active' : ''}`}
               onClick={() => setDialog(dialog === 'physics-mechanics' ? null : 'physics-mechanics')}
-              title="Mecânica, Cinemática & Dinâmica (Blocos, Polias, Molas, Pêndulos)"
+              title="Componentes de Mecânica (Chão, Paredes, Polias e Molas Interativas)"
               aria-label="Mecânica & Cinemática"
             >
               <Weight size={20} />
@@ -470,7 +456,7 @@ export function Toolbar() {
               type="button"
               className={`tool-btn phys-tool-btn ${dialog === 'physics-circuits' ? 'active' : ''}`}
               onClick={() => setDialog(dialog === 'physics-circuits' ? null : 'physics-circuits')}
-              title="Componentes & Circuitos Elétricos (Série, Paralelo, Resistores, Baterias)"
+              title="Bancada & Componentes de Circuitos Elétricos (Resistores, Baterias, Lâmpadas)"
               aria-label="Circuitos Elétricos"
             >
               <Zap size={20} />
@@ -481,32 +467,10 @@ export function Toolbar() {
               type="button"
               className={`tool-btn phys-tool-btn ${dialog === 'physics-optics' ? 'active' : ''}`}
               onClick={() => setDialog(dialog === 'physics-optics' ? null : 'physics-optics')}
-              title="Óptica Geométrica (Espelhos, Lentes, Refração e Prismas)"
+              title="Sala Óptica Interativa (Espelhos e Lentes com Traçado em Tempo Real)"
               aria-label="Óptica Geométrica"
             >
               <Sun size={20} />
-            </button>
-
-            {/* Ondulatória & Harmônicos */}
-            <button
-              type="button"
-              className={`tool-btn phys-tool-btn ${dialog === 'physics-waves' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'physics-waves' ? null : 'physics-waves')}
-              title="Ondulatória, Harmônicos & Acústica"
-              aria-label="Ondulatória"
-            >
-              <Waves size={20} />
-            </button>
-
-            {/* Fórmulas & Resoluções */}
-            <button
-              type="button"
-              className={`tool-btn phys-tool-btn ${dialog === 'physics-calculator' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'physics-calculator' ? null : 'physics-calculator')}
-              title="Fórmulas & Resoluções Passo a Passo de Física"
-              aria-label="Fórmulas de Física"
-            >
-              <Gauge size={20} />
             </button>
           </>
         ) : (
