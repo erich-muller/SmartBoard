@@ -96,6 +96,9 @@ export const DEFAULT_TOOL_STYLES: Record<ToolId, Style> = {
   polygon: { ...BASE_STYLE, stroke: '#10b981', fill: 'transparent', strokeWidth: 4 },
   solid: { ...BASE_STYLE, stroke: '#2563eb', fill: 'rgba(59, 130, 246, 0.08)', strokeWidth: 3 },
   text: { ...BASE_STYLE, fontSize: 24, fill: 'transparent', strokeWidth: 0 },
+  circuit: { ...BASE_STYLE, stroke: '#1f2937', fill: 'transparent', strokeWidth: 3 },
+  optic: { ...BASE_STYLE, stroke: '#0284c7', fill: 'rgba(56, 189, 248, 0.1)', strokeWidth: 3 },
+  mechanics: { ...BASE_STYLE, stroke: '#374151', fill: '#f3f4f6', strokeWidth: 3 },
 };
 
 export const DEFAULT_BACKGROUND: PageBackground = { color: '#ffffff', pattern: 'grid', spacing: 32 };

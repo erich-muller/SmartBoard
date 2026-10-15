@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  BezierNode, BoardDocument, BoardElement, CalculatorState, Discipline, InstrumentsState, Page, Point, ProtractorState, RulerState, ShapeKind, SolidKind, Style, ToolId,
+  BezierNode, BoardDocument, BoardElement, CalculatorState, CircuitElement, CircuitKind, Discipline, InstrumentsState, MechanicsKind, OpticKind, Page, Point, ProtractorState, RulerState, ShapeKind, SolidKind, Style, ToolId,
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
@@ -14,11 +14,7 @@ export type DialogId =
   | 'periodic-table'
   | 'atom-model'
   | 'reactions'
-  | 'organic'
   | 'glassware'
-  | 'physics-mechanics'
-  | 'physics-circuits'
-  | 'physics-optics'
   | null;
 
 export type Draft =
@@ -40,6 +36,9 @@ export interface BoardState {
   shapeKind: ShapeKind;
   polygonSides: number;
   solidKind: SolidKind;
+  circuitKind: CircuitKind;
+  opticKind: OpticKind;
+  mechanicsKind: MechanicsKind;
   vertexEditId: string | null;
   toolStyles: Record<ToolId, Style>;
   selectedIds: string[];
@@ -60,6 +59,10 @@ export interface BoardState {
   setShapeKind: (kind: ShapeKind) => void;
   setPolygonSides: (sides: number) => void;
   setSolidKind: (kind: SolidKind) => void;
+  setCircuitKind: (kind: CircuitKind) => void;
+  setOpticKind: (kind: OpticKind) => void;
+  setMechanicsKind: (kind: MechanicsKind) => void;
+  toggleCircuitState: (id: string) => void;
   setVertexEditId: (id: string | null) => void;
   setToolStyle: (tool: ToolId, patch: Partial<Style>) => void;
   setZoom: (zoom: number) => void;
@@ -124,6 +127,9 @@ export const useBoard = create<BoardState>()((set, get) => ({
   shapeKind: 'rect',
   polygonSides: 5,
   solidKind: 'prism',
+  circuitKind: 'resistor',
+  opticKind: 'mirror-concave',
+  mechanicsKind: 'pulley',
   vertexEditId: null,
   toolStyles: structuredClone(DEFAULT_TOOL_STYLES),
   selectedIds: [],
@@ -182,6 +188,22 @@ export const useBoard = create<BoardState>()((set, get) => ({
   setShapeKind: (shapeKind) => set({ shapeKind }),
   setPolygonSides: (polygonSides) => set({ polygonSides }),
   setSolidKind: (solidKind) => set({ solidKind }),
+  setCircuitKind: (circuitKind) => set({ circuitKind }),
+  setOpticKind: (opticKind) => set({ opticKind }),
+  setMechanicsKind: (mechanicsKind) => set({ mechanicsKind }),
+  toggleCircuitState: (id: string) => {
+    const s = get();
+    const page = s.doc.pages.find((p) => p.id === s.pageId);
+    if (!page) return;
+    const el = page.elements.find((e) => e.id === id);
+    if (!el || el.type !== 'circuit') return;
+    const cEl = el as CircuitElement;
+    if (cEl.circuitKind === 'switch') {
+      s.updateElements([id], { closed: !cEl.closed } as Partial<CircuitElement>);
+    } else if (cEl.circuitKind === 'bulb') {
+      s.updateElements([id], { lit: !cEl.lit } as Partial<CircuitElement>);
+    }
+  },
   setVertexEditId: (vertexEditId) => set({ vertexEditId }),
   setToolStyle: (tool, patch) =>
     set((s) => ({ toolStyles: { ...s.toolStyles, [tool]: { ...s.toolStyles[tool], ...patch } } })),

@@ -102,6 +102,54 @@ export interface SolidElement extends BaseElement {
   showHiddenLines: boolean;
 }
 
+export type CircuitKind =
+  | 'wire'
+  | 'resistor'
+  | 'battery'
+  | 'bulb'
+  | 'switch'
+  | 'capacitor'
+  | 'voltmeter'
+  | 'ammeter';
+
+export interface CircuitElement extends BaseElement {
+  type: 'circuit';
+  circuitKind: CircuitKind;
+  value: string;
+  closed?: boolean;
+  lit?: boolean;
+  showLabel?: boolean;
+}
+
+export type OpticKind =
+  | 'mirror-plane'
+  | 'mirror-concave'
+  | 'mirror-convex'
+  | 'lens-converging'
+  | 'lens-diverging';
+
+export interface OpticElement extends BaseElement {
+  type: 'optic';
+  opticKind: OpticKind;
+  focalLength: number;
+  showAxis?: boolean;
+  showPoints?: boolean;
+}
+
+export type MechanicsKind = 'ground' | 'pulley' | 'spring';
+
+export interface MechanicsElement extends BaseElement {
+  type: 'mechanics';
+  mechanicsKind: MechanicsKind;
+  hatchSide?: 'bottom' | 'top' | 'left' | 'right';
+  hatchSpacing?: number;
+  pulleyRadius?: number;
+  cordLeftY?: number;
+  cordRightY?: number;
+  coils?: number;
+  deltaX?: number;
+}
+
 export type BoardElement =
   | StrokeElement
   | ShapeElement
@@ -110,7 +158,10 @@ export type BoardElement =
   | EmbedElement
   | BezierElement
   | PolygonElement
-  | SolidElement;
+  | SolidElement
+  | CircuitElement
+  | OpticElement
+  | MechanicsElement;
 
 export type ElementType = BoardElement['type'];
 
@@ -151,7 +202,10 @@ export type ToolId =
   | 'bezier'
   | 'polygon'
   | 'solid'
-  | 'text';
+  | 'text'
+  | 'circuit'
+  | 'optic'
+  | 'mechanics';
 
 export type Discipline = 'math' | 'physics' | 'chemistry' | 'general';
 

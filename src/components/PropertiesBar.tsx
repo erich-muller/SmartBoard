@@ -22,10 +22,24 @@ import {
   Table as TableIcon,
   Code as CodeIcon,
   AlertCircle,
+  Lightbulb,
+  ToggleRight,
 } from 'lucide-react';
 import { useBoard, selectPage, type ElementPatch } from '../store/board';
 import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS, SOLID_KINDS } from '../model/defaults';
-import type { BezierElement, DashStyle, PolygonElement, ShapeElement, SolidElement, SolidKind, Style, TextElement } from '../model/types';
+import type {
+  BezierElement,
+  CircuitElement,
+  DashStyle,
+  MechanicsElement,
+  OpticElement,
+  PolygonElement,
+  ShapeElement,
+  SolidElement,
+  SolidKind,
+  Style,
+  TextElement,
+} from '../model/types';
 import { ELEMENT_DEFS } from '../elements/registry';
 import { generateRegularPolygon, normalizeElementBounds } from '../lib/curves';
 
@@ -73,6 +87,7 @@ export function PropertiesBar() {
   const beginEdit = useBoard((s) => s.beginEdit);
   const editingId = useBoard((s) => s.editingId);
   const pushHistory = useBoard((s) => s.pushHistory);
+  const toggleCircuitState = useBoard((s) => s.toggleCircuitState);
 
   const [expanded, setExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenuId>(null);
@@ -105,6 +120,9 @@ export function PropertiesBar() {
 
   const polyEl = single?.type === 'polygon' ? (single as PolygonElement) : null;
   const solidEl = single?.type === 'solid' ? (single as SolidElement) : null;
+  const circuitEl = single?.type === 'circuit' ? (single as CircuitElement) : null;
+  const opticEl = single?.type === 'optic' ? (single as OpticElement) : null;
+  const mechanicsEl = single?.type === 'mechanics' ? (single as MechanicsElement) : null;
 
   const currentSides = polyEl ? polyEl.sides : polygonSides;
   const currentSolidKind = solidEl ? solidEl.solidKind : solidKind;
@@ -554,6 +572,195 @@ export function PropertiesBar() {
               </div>
             )}
           </>
+        )}
+
+        {/* Circuit Element Controls */}
+        {circuitEl && (
+          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {/* Value editor for resistor, battery, capacitor, bulb */}
+            {(circuitEl.circuitKind === 'resistor' ||
+              circuitEl.circuitKind === 'battery' ||
+              circuitEl.circuitKind === 'capacitor' ||
+              circuitEl.circuitKind === 'bulb') && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Valor:</span>
+                <input
+                  type="text"
+                  value={circuitEl.value || ''}
+                  placeholder={
+                    circuitEl.circuitKind === 'resistor'
+                      ? 'ex: 10 Ω'
+                      : circuitEl.circuitKind === 'battery'
+                      ? 'ex: 12 V'
+                      : circuitEl.circuitKind === 'capacitor'
+                      ? 'ex: 100 µF'
+                      : 'ex: 60 W'
+                  }
+                  onChange={(e) => updateElements([circuitEl.id], { value: e.target.value })}
+                  style={{
+                    width: '85px',
+                    padding: '3px 6px',
+                    fontSize: '12px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#1e293b',
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Switch open/close toggle */}
+            {circuitEl.circuitKind === 'switch' && (
+              <button
+                type="button"
+                className={`prop-pill-btn ${circuitEl.closed ? 'active' : ''}`}
+                onClick={() => toggleCircuitState(circuitEl.id)}
+                style={{
+                  background: circuitEl.closed ? '#dcfce7' : '#fee2e2',
+                  borderColor: circuitEl.closed ? '#86efac' : '#fca5a5',
+                  color: circuitEl.closed ? '#15803d' : '#b91c1c',
+                  fontWeight: 600,
+                }}
+              >
+                <ToggleRight size={15} />
+                <span>{circuitEl.closed ? 'Chave Fechada' : 'Chave Aberta'}</span>
+              </button>
+            )}
+
+            {/* Bulb on/off toggle */}
+            {circuitEl.circuitKind === 'bulb' && (
+              <button
+                type="button"
+                className={`prop-pill-btn ${circuitEl.lit ? 'active' : ''}`}
+                onClick={() => toggleCircuitState(circuitEl.id)}
+                style={{
+                  background: circuitEl.lit ? '#fef08a' : '#f1f5f9',
+                  borderColor: circuitEl.lit ? '#facc15' : '#cbd5e1',
+                  color: circuitEl.lit ? '#854d0e' : '#475569',
+                  fontWeight: 600,
+                }}
+              >
+                <Lightbulb size={15} />
+                <span>{circuitEl.lit ? 'Acesa' : 'Apagada'}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Optic Element Controls */}
+        {opticEl && (
+          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              className={`prop-pill-btn ${opticEl.showAxis !== false ? 'active' : ''}`}
+              onClick={() => updateElements([opticEl.id], { showAxis: opticEl.showAxis === false })}
+              title="Alternar visibilidade do eixo principal"
+            >
+              <span>Eixo Principal</span>
+            </button>
+            <button
+              type="button"
+              className={`prop-pill-btn ${opticEl.showPoints !== false ? 'active' : ''}`}
+              onClick={() => updateElements([opticEl.id], { showPoints: opticEl.showPoints === false })}
+              title="Alternar pontos notáveis (V, F, C)"
+            >
+              <span>Pontos (F, C, V)</span>
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b' }}>
+              <span>Foco:</span>
+              <input
+                type="number"
+                min="20"
+                max="300"
+                value={opticEl.focalLength || 75}
+                onChange={(e) => updateElements([opticEl.id], { focalLength: Math.max(20, Number(e.target.value)) })}
+                style={{
+                  width: '56px',
+                  padding: '3px 6px',
+                  fontSize: '12px',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#1e293b',
+                }}
+              />
+              <span>px</span>
+            </div>
+          </div>
+        )}
+
+        {/* Mechanics Element Controls */}
+        {mechanicsEl && (
+          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {mechanicsEl.mechanicsKind === 'ground' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Apoio:</span>
+                <select
+                  value={mechanicsEl.hatchSide || 'bottom'}
+                  onChange={(e) => updateElements([mechanicsEl.id], { hatchSide: e.target.value as any })}
+                  style={{
+                    padding: '3px 6px',
+                    fontSize: '12px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#1e293b',
+                  }}
+                >
+                  <option value="bottom">Chão (Abaixo)</option>
+                  <option value="top">Teto (Acima)</option>
+                  <option value="left">Parede (Esquerda)</option>
+                  <option value="right">Parede (Direita)</option>
+                </select>
+              </div>
+            )}
+
+            {mechanicsEl.mechanicsKind === 'spring' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b' }}>
+                <span>Espirais:</span>
+                <input
+                  type="number"
+                  min="3"
+                  max="24"
+                  value={mechanicsEl.coils || 8}
+                  onChange={(e) => updateElements([mechanicsEl.id], { coils: Math.max(3, Math.min(24, Number(e.target.value))) })}
+                  style={{
+                    width: '50px',
+                    padding: '3px 6px',
+                    fontSize: '12px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#1e293b',
+                  }}
+                />
+              </div>
+            )}
+
+            {mechanicsEl.mechanicsKind === 'pulley' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#64748b' }}>
+                <span>Raio:</span>
+                <input
+                  type="number"
+                  min="14"
+                  max="80"
+                  value={mechanicsEl.pulleyRadius || 28}
+                  onChange={(e) => updateElements([mechanicsEl.id], { pulleyRadius: Math.max(14, Number(e.target.value)) })}
+                  style={{
+                    width: '50px',
+                    padding: '3px 6px',
+                    fontSize: '12px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#1e293b',
+                  }}
+                />
+                <span>px</span>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Text Font Size */}

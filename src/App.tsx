@@ -13,11 +13,7 @@ import { Calculator } from './components/Calculator';
 import { PeriodicTableModal } from './components/chemistry/PeriodicTableModal';
 import { AtomModelModal } from './components/chemistry/AtomModelModal';
 import { ReactionsModal } from './components/chemistry/ReactionsModal';
-import { OrganicCompoundModal } from './components/chemistry/OrganicCompoundModal';
 import { GlasswareModal } from './components/chemistry/GlasswareModal';
-import { MechanicsModal } from './components/physics/MechanicsModal';
-import { CircuitsModal } from './components/physics/CircuitsModal';
-import { OpticsModal } from './components/physics/OpticsModal';
 import { boardApi } from './canvas/insert';
 import { finishActiveBezier, cancelActiveBezier } from './tools/bezier';
 
@@ -232,26 +228,8 @@ export function App() {
         isOpen={dialog === 'reactions'}
         onClose={() => setDialog(null)}
       />
-      <OrganicCompoundModal
-        isOpen={dialog === 'organic'}
-        onClose={() => setDialog(null)}
-      />
       <GlasswareModal
         isOpen={dialog === 'glassware'}
-        onClose={() => setDialog(null)}
-      />
-
-      {/* Physics Modals */}
-      <MechanicsModal
-        isOpen={dialog === 'physics-mechanics'}
-        onClose={() => setDialog(null)}
-      />
-      <CircuitsModal
-        isOpen={dialog === 'physics-circuits'}
-        onClose={() => setDialog(null)}
-      />
-      <OpticsModal
-        isOpen={dialog === 'physics-optics'}
         onClose={() => setDialog(null)}
       />
     </div>

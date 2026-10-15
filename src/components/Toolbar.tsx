@@ -35,11 +35,49 @@ import {
   Weight,
   Zap,
   Sun,
+  Activity,
+  BatteryCharging,
+  Lightbulb,
+  ToggleRight,
+  Columns2,
+  Gauge,
+  FlipHorizontal,
+  Smile,
+  Frown,
+  Sparkles,
+  Glasses,
+  Layers,
+  Waves,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
-import type { ShapeKind, SolidKind } from '../model/types';
+import type { CircuitKind, MechanicsKind, OpticKind, ShapeKind, SolidKind } from '../model/types';
 import { SOLID_KINDS } from '../model/defaults';
 import { pickImageFile, boardApi } from '../canvas/insert';
+
+const CIRCUIT_ITEMS: { id: CircuitKind; label: string; icon: any }[] = [
+  { id: 'resistor', label: 'Resistor (Ω)', icon: Activity },
+  { id: 'wire', label: 'Fio Condutor', icon: Minus },
+  { id: 'battery', label: 'Fonte / Bateria', icon: BatteryCharging },
+  { id: 'bulb', label: 'Lâmpada Elétrica', icon: Lightbulb },
+  { id: 'switch', label: 'Chave / Interruptor', icon: ToggleRight },
+  { id: 'capacitor', label: 'Capacitor', icon: Columns2 },
+  { id: 'voltmeter', label: 'Voltímetro (V)', icon: Gauge },
+  { id: 'ammeter', label: 'Amperímetro (A)', icon: Gauge },
+];
+
+const OPTIC_ITEMS: { id: OpticKind; label: string; icon: any }[] = [
+  { id: 'mirror-plane', label: 'Espelho Plano', icon: FlipHorizontal },
+  { id: 'mirror-concave', label: 'Espelho Côncavo', icon: Smile },
+  { id: 'mirror-convex', label: 'Espelho Convexo', icon: Frown },
+  { id: 'lens-converging', label: 'Lente Convergente', icon: Sparkles },
+  { id: 'lens-diverging', label: 'Lente Divergente', icon: Glasses },
+];
+
+const MECHANICS_ITEMS: { id: MechanicsKind; label: string; icon: any }[] = [
+  { id: 'ground', label: 'Chão / Apoio Hachurado', icon: Layers },
+  { id: 'pulley', label: 'Polia com Cordas', icon: CircleDot },
+  { id: 'spring', label: 'Mola Helicoidal', icon: Waves },
+];
 
 export function RightTriangleIcon({ size = 18, className = '' }: { size?: number; className?: string }) {
   return (
@@ -102,9 +140,16 @@ export function Toolbar() {
   const dialog = useBoard((s) => s.dialog);
   const shapeKind = useBoard((s) => s.shapeKind);
   const solidKind = useBoard((s) => s.solidKind);
+  const circuitKind = useBoard((s) => s.circuitKind);
+  const opticKind = useBoard((s) => s.opticKind);
+  const mechanicsKind = useBoard((s) => s.mechanicsKind);
+
   const setTool = useBoard((s) => s.setTool);
   const setShapeKind = useBoard((s) => s.setShapeKind);
   const setSolidKind = useBoard((s) => s.setSolidKind);
+  const setCircuitKind = useBoard((s) => s.setCircuitKind);
+  const setOpticKind = useBoard((s) => s.setOpticKind);
+  const setMechanicsKind = useBoard((s) => s.setMechanicsKind);
   const setDialog = useBoard((s) => s.setDialog);
 
   const instruments = useBoard((s) => s.instruments);
@@ -117,10 +162,16 @@ export function Toolbar() {
   const [geoMenuOpen, setGeoMenuOpen] = useState(false);
   const [geoTab, setGeoTab] = useState<'2d' | '3d'>('2d');
   const [instMenuOpen, setInstMenuOpen] = useState(false);
+  const [circuitMenuOpen, setCircuitMenuOpen] = useState(false);
+  const [opticMenuOpen, setOpticMenuOpen] = useState(false);
+  const [mechanicsMenuOpen, setMechanicsMenuOpen] = useState(false);
 
   const selectMenuRef = useRef<HTMLDivElement>(null);
   const geoMenuRef = useRef<HTMLDivElement>(null);
   const instMenuRef = useRef<HTMLDivElement>(null);
+  const circuitMenuRef = useRef<HTMLDivElement>(null);
+  const opticMenuRef = useRef<HTMLDivElement>(null);
+  const mechanicsMenuRef = useRef<HTMLDivElement>(null);
 
   const [lastSelectTool, setLastSelectTool] = useState<'select' | 'lasso' | 'hand'>('select');
   const [lastGeoTool, setLastGeoTool] = useState<'shape' | 'polygon' | 'bezier' | 'solid'>('shape');
@@ -147,6 +198,15 @@ export function Toolbar() {
       }
       if (instMenuRef.current && !instMenuRef.current.contains(e.target as Node)) {
         setInstMenuOpen(false);
+      }
+      if (circuitMenuRef.current && !circuitMenuRef.current.contains(e.target as Node)) {
+        setCircuitMenuOpen(false);
+      }
+      if (opticMenuRef.current && !opticMenuRef.current.contains(e.target as Node)) {
+        setOpticMenuOpen(false);
+      }
+      if (mechanicsMenuRef.current && !mechanicsMenuRef.current.contains(e.target as Node)) {
+        setMechanicsMenuOpen(false);
       }
     };
     window.addEventListener('mousedown', handler);
@@ -416,17 +476,6 @@ export function Toolbar() {
               <Flame size={20} />
             </button>
 
-            {/* Química Orgânica */}
-            <button
-              type="button"
-              className={`tool-btn chem-tool-btn ${dialog === 'organic' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'organic' ? null : 'organic')}
-              title="Renderizador de Compostos & Estruturas Orgânicas"
-              aria-label="Química Orgânica"
-            >
-              <Hexagon size={20} />
-            </button>
-
             {/* Vidrarias de Laboratório */}
             <button
               type="button"
@@ -440,38 +489,177 @@ export function Toolbar() {
           </>
         ) : discipline === 'physics' ? (
           <>
-            {/* Mecânica & Cinemática */}
-            <button
-              type="button"
-              className={`tool-btn phys-tool-btn ${dialog === 'physics-mechanics' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'physics-mechanics' ? null : 'physics-mechanics')}
-              title="Componentes de Mecânica (Chão, Paredes, Polias e Molas Interativas)"
-              aria-label="Mecânica & Cinemática"
-            >
-              <Weight size={20} />
-            </button>
+            {/* 1. Circuit / Elétrica Tools */}
+            <div className="shape-tool-wrapper" ref={circuitMenuRef}>
+              <button
+                type="button"
+                className={`tool-btn shape-trigger ${currentTool === 'circuit' ? 'active' : ''}`}
+                onClick={() => {
+                  if (currentTool === 'circuit') {
+                    setCircuitMenuOpen(!circuitMenuOpen);
+                  } else {
+                    setTool('circuit');
+                  }
+                }}
+                title="Circuitos Elétricos (Fios, Resistores, Baterias, Lâmpadas, Chaves)"
+                aria-label="Circuitos Elétricos"
+              >
+                <Zap size={20} />
+                <ChevronUp size={12} className={`shape-chevron ${circuitMenuOpen ? 'open' : ''}`} />
+              </button>
 
-            {/* Circuitos Elétricos */}
-            <button
-              type="button"
-              className={`tool-btn phys-tool-btn ${dialog === 'physics-circuits' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'physics-circuits' ? null : 'physics-circuits')}
-              title="Bancada & Componentes de Circuitos Elétricos (Resistores, Baterias, Lâmpadas)"
-              aria-label="Circuitos Elétricos"
-            >
-              <Zap size={20} />
-            </button>
+              {circuitMenuOpen && (
+                <div className="shape-dropdown" role="menu" style={{ minWidth: '260px' }}>
+                  <div style={{ padding: '6px 8px 4px', fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+                    Componentes Elétricos
+                  </div>
+                  <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    {CIRCUIT_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isSelected = currentTool === 'circuit' && circuitKind === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(
+                              'application/smartboard-physics',
+                              JSON.stringify({ category: 'circuit', kind: item.id })
+                            );
+                          }}
+                          className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            setCircuitKind(item.id);
+                            setTool('circuit');
+                            setCircuitMenuOpen(false);
+                          }}
+                          title={item.label}
+                        >
+                          <Icon size={18} />
+                          <span className="shape-opt-label">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
 
-            {/* Óptica Geométrica */}
-            <button
-              type="button"
-              className={`tool-btn phys-tool-btn ${dialog === 'physics-optics' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'physics-optics' ? null : 'physics-optics')}
-              title="Sala Óptica Interativa (Espelhos e Lentes com Traçado em Tempo Real)"
-              aria-label="Óptica Geométrica"
-            >
-              <Sun size={20} />
-            </button>
+            {/* 2. Optics / Óptica Tools */}
+            <div className="shape-tool-wrapper" ref={opticMenuRef}>
+              <button
+                type="button"
+                className={`tool-btn shape-trigger ${currentTool === 'optic' ? 'active' : ''}`}
+                onClick={() => {
+                  if (currentTool === 'optic') {
+                    setOpticMenuOpen(!opticMenuOpen);
+                  } else {
+                    setTool('optic');
+                  }
+                }}
+                title="Óptica Geométrica (Espelhos e Lentes)"
+                aria-label="Óptica Geométrica"
+              >
+                <Sun size={20} />
+                <ChevronUp size={12} className={`shape-chevron ${opticMenuOpen ? 'open' : ''}`} />
+              </button>
+
+              {opticMenuOpen && (
+                <div className="shape-dropdown" role="menu" style={{ minWidth: '260px' }}>
+                  <div style={{ padding: '6px 8px 4px', fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+                    Espelhos & Lentes
+                  </div>
+                  <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    {OPTIC_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isSelected = currentTool === 'optic' && opticKind === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(
+                              'application/smartboard-physics',
+                              JSON.stringify({ category: 'optic', kind: item.id })
+                            );
+                          }}
+                          className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            setOpticKind(item.id);
+                            setTool('optic');
+                            setOpticMenuOpen(false);
+                          }}
+                          title={item.label}
+                        >
+                          <Icon size={18} />
+                          <span className="shape-opt-label">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Mechanics / Cinemática Tools */}
+            <div className="shape-tool-wrapper" ref={mechanicsMenuRef}>
+              <button
+                type="button"
+                className={`tool-btn shape-trigger ${currentTool === 'mechanics' ? 'active' : ''}`}
+                onClick={() => {
+                  if (currentTool === 'mechanics') {
+                    setMechanicsMenuOpen(!mechanicsMenuOpen);
+                  } else {
+                    setTool('mechanics');
+                  }
+                }}
+                title="Mecânica & Cinemática (Chão, Polia, Mola)"
+                aria-label="Mecânica & Cinemática"
+              >
+                <Weight size={20} />
+                <ChevronUp size={12} className={`shape-chevron ${mechanicsMenuOpen ? 'open' : ''}`} />
+              </button>
+
+              {mechanicsMenuOpen && (
+                <div className="shape-dropdown" role="menu" style={{ minWidth: '220px' }}>
+                  <div style={{ padding: '6px 8px 4px', fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+                    Cinemática & Dinâmica
+                  </div>
+                  <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(1, 1fr)' }}>
+                    {MECHANICS_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isSelected = currentTool === 'mechanics' && mechanicsKind === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(
+                              'application/smartboard-physics',
+                              JSON.stringify({ category: 'mechanics', kind: item.id })
+                            );
+                          }}
+                          className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                          style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                          onClick={() => {
+                            setMechanicsKind(item.id);
+                            setTool('mechanics');
+                            setMechanicsMenuOpen(false);
+                          }}
+                          title={item.label}
+                        >
+                          <Icon size={18} />
+                          <span className="shape-opt-label">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </>
         ) : (
           <>

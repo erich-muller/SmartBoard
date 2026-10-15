@@ -9,7 +9,9 @@ import { TOOLS, handTool } from '../tools';
 import type { ToolContext, ToolHandler } from '../tools/types';
 import { finishActiveBezier } from '../tools/bezier';
 import { aabb } from '../model/geometry';
-import type { Point } from '../model/types';
+import type { CircuitElement, MechanicsElement, OpticElement, Point } from '../model/types';
+import { uid } from '../model/defaults';
+import { defaultCircuitProps, defaultOpticProps, defaultMechanicsProps } from '../tools/physics';
 import { boardApi, insertEmbed, insertImageFile, insertImageSrc, IMAGE_URL_RE } from './insert';
 
 const PAD = 64;
@@ -299,12 +301,23 @@ export function Board() {
     } else if (el?.type === 'embed') {
       s.setSelection([el.id]);
       s.setInteracting(el.id);
+    } else if (el?.type === 'circuit') {
+      s.setSelection([el.id]);
+      s.toggleCircuitState(el.id);
     }
   };
 
   /* ------------------------------ Drag and drop ----------------------------- */
   const onDragOver = (e: React.DragEvent) => {
-    if ([...e.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list' || t === 'text/plain')) {
+    if (
+      [...e.dataTransfer.types].some(
+        (t) =>
+          t === 'Files' ||
+          t === 'text/uri-list' ||
+          t === 'text/plain' ||
+          t === 'application/smartboard-physics'
+      )
+    ) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
     }
@@ -312,6 +325,87 @@ export function Board() {
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const at = ctx.toPage(e);
+
+    // 1. Check physics component drag
+    const physData = e.dataTransfer.getData('application/smartboard-physics');
+    if (physData) {
+      try {
+        const item = JSON.parse(physData);
+        const s = useBoard.getState();
+        if (item.category === 'circuit') {
+          const defaults = defaultCircuitProps(item.kind);
+          const dw = defaults.w || 120;
+          const dh = defaults.h || 50;
+          const el: CircuitElement = {
+            id: uid(),
+            type: 'circuit',
+            circuitKind: item.kind,
+            x: Math.round(at.x - dw / 2),
+            y: Math.round(at.y - dh / 2),
+            w: dw,
+            h: dh,
+            rotation: 0,
+            style: { ...s.toolStyles.circuit },
+            value: defaults.value || '',
+            closed: defaults.closed ?? false,
+            lit: defaults.lit ?? false,
+            showLabel: true,
+          };
+          s.addElements([el], { select: true });
+          s.setSelection([el.id]);
+          return;
+        } else if (item.category === 'optic') {
+          const defaults = defaultOpticProps(item.kind);
+          const dw = defaults.w || 260;
+          const dh = defaults.h || 180;
+          const el: OpticElement = {
+            id: uid(),
+            type: 'optic',
+            opticKind: item.kind,
+            x: Math.round(at.x - dw / 2),
+            y: Math.round(at.y - dh / 2),
+            w: dw,
+            h: dh,
+            rotation: 0,
+            style: { ...s.toolStyles.optic },
+            focalLength: defaults.focalLength || 75,
+            showAxis: true,
+            showPoints: true,
+          };
+          s.addElements([el], { select: true });
+          s.setSelection([el.id]);
+          return;
+        } else if (item.category === 'mechanics') {
+          const defaults = defaultMechanicsProps(item.kind);
+          const dw = defaults.w || 200;
+          const dh = defaults.h || 120;
+          const el: MechanicsElement = {
+            id: uid(),
+            type: 'mechanics',
+            mechanicsKind: item.kind,
+            x: Math.round(at.x - dw / 2),
+            y: Math.round(at.y - dh / 2),
+            w: dw,
+            h: dh,
+            rotation: 0,
+            style: { ...s.toolStyles.mechanics },
+            hatchSide: defaults.hatchSide || 'bottom',
+            hatchSpacing: defaults.hatchSpacing || 12,
+            pulleyRadius: defaults.pulleyRadius || 28,
+            cordLeftY: dh - 8,
+            cordRightY: dh - 8,
+            coils: defaults.coils || 8,
+            deltaX: 0,
+          };
+          s.addElements([el], { select: true });
+          s.setSelection([el.id]);
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to parse physics drag data', err);
+      }
+    }
+
     const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
     if (files.length) {
       files.forEach((f, i) => insertImageFile(f, { x: at.x + i * 30, y: at.y + i * 30 }));

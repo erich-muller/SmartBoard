@@ -23,5 +23,8 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDefinition> = {
   bezier: { label: 'Curva Bézier', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
   polygon: { label: 'Polígono', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
   solid: { label: 'Sólido 3D', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
+  circuit: { label: 'Componente Elétrico', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'free' },
+  optic: { label: 'Elemento Óptico', styleKeys: ['stroke', 'fill', 'strokeWidth', 'opacity'], resize: 'free' },
+  mechanics: { label: 'Componente de Mecânica', styleKeys: ['stroke', 'fill', 'strokeWidth', 'opacity'], resize: 'free' },
 };
 

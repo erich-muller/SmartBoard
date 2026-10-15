@@ -10,6 +10,7 @@ import { textTool } from './text';
 import { bezierTool } from './bezier';
 import { polygonTool } from './polygon';
 import { solidTool } from './solid';
+import { circuitTool, opticTool, mechanicsTool } from './physics';
 
 export const TOOLS: Record<ToolId, ToolHandler> = {
   select: selectTool,
@@ -23,6 +24,9 @@ export const TOOLS: Record<ToolId, ToolHandler> = {
   polygon: polygonTool,
   solid: solidTool,
   text: textTool,
+  circuit: circuitTool,
+  optic: opticTool,
+  mechanics: mechanicsTool,
 };
 
 export { handTool };

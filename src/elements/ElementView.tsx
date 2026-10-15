@@ -1,13 +1,14 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import type {
-  BezierElement, BoardElement, EmbedElement, ImageElement, PolygonElement, ShapeElement, SolidElement, StrokeElement, Style, TextElement,
+  BezierElement, BoardElement, CircuitElement, EmbedElement, ImageElement, MechanicsElement, OpticElement, PolygonElement, ShapeElement, SolidElement, StrokeElement, Style, TextElement,
 } from '../model/types';
 import { freehandPath } from '../lib/freehand';
 import { MarkdownView } from '../lib/markdown';
 import { bezierNodesToPath, polygonPointsToPath } from '../lib/curves';
 import { computeSolidPaths } from '../lib/solids3d';
 import { useBoard } from '../store/board';
+import { CircuitView, OpticView, MechanicsView } from './PhysicsViews';
 
 export function dashArray(style: Style): string | undefined {
   const sw = Math.max(1, style.strokeWidth);
@@ -386,6 +387,9 @@ function renderElement(el: BoardElement, editing: boolean, interacting: boolean)
     case 'bezier': return <BezierView el={el} />;
     case 'polygon': return <PolygonView el={el} />;
     case 'solid': return <SolidView el={el} />;
+    case 'circuit': return <CircuitView el={el as CircuitElement} />;
+    case 'optic': return <OpticView el={el as OpticElement} />;
+    case 'mechanics': return <MechanicsView el={el as MechanicsElement} />;
     default: return null;
   }
 }
