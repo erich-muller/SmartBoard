@@ -165,7 +165,12 @@ export function TextView({ el, editing }: { el: TextElement; editing: boolean })
           spellCheck
           placeholder="Digite em Markdown ou LaTeX ($...$). Ex: # Título, **negrito**, $\frac{x_1^2}{2}$"
           onChange={(e) => useBoard.getState().updateElements([el.id], { text: e.target.value })}
-          onBlur={() => useBoard.getState().endEdit()}
+          onBlur={(e) => {
+            if (e.relatedTarget && (e.relatedTarget as HTMLElement).closest('.properties-bar-wrap, .properties-bar, .prop-popover-menu, .prop-dropdown-wrapper')) {
+              return;
+            }
+            useBoard.getState().endEdit();
+          }}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {

@@ -319,6 +319,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('# ', '', 'Título')}
                 title="Título H1 (# )"
               >
@@ -327,6 +328,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('## ', '', 'Subtítulo')}
                 title="Subtítulo H2 (## )"
               >
@@ -335,6 +337,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('**', '**', 'negrito')}
                 title="Negrito (**texto**)"
               >
@@ -343,6 +346,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('*', '*', 'itálico')}
                 title="Itálico (*texto*)"
               >
@@ -351,6 +355,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('$', '$', '\\frac{a}{b}')}
                 title="Equação Matemática TeX ($...$)"
               >
@@ -359,6 +364,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('\n| Coluna 1 | Coluna 2 |\n| :--- | :--- |\n| Dado 1 | Dado 2 |\n')}
                 title="Tabela Markdown"
               >
@@ -367,6 +373,7 @@ export function PropertiesBar() {
               <button
                 type="button"
                 className="prop-icon-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertMarkdownSnippet('\n```python\n# Código\n```\n')}
                 title="Bloco de Código formatado"
               >
@@ -376,29 +383,34 @@ export function PropertiesBar() {
                 <button
                   type="button"
                   className={`prop-icon-btn ${openMenu === 'callout' ? 'active' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setOpenMenu(openMenu === 'callout' ? null : 'callout')}
                   title="Blocos de Destaque / Callouts (Resumo, Dica, Perigo, etc.)"
                 >
                   <AlertCircle size={16} />
                 </button>
                 {openMenu === 'callout' && (
-                  <div className="prop-dropdown-panel callout-dropdown-panel" role="menu">
-                    <div className="callout-grid">
-                      {CALLOUT_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          className="callout-opt-btn"
-                          onClick={() => {
-                            insertMarkdownSnippet(`\n> [!${opt.id}]\n> `);
-                            setOpenMenu(null);
-                          }}
-                        >
+                  <div className="prop-popover-menu select-list callout-popover-menu" role="menu">
+                    {CALLOUT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="prop-menu-item"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          insertMarkdownSnippet(`\n> [!${opt.id}]\n> `);
+                          setOpenMenu(null);
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span className="callout-dot" style={{ background: opt.color }} />
-                          <span className="callout-opt-label">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
+                          <span>{opt.label}</span>
+                        </span>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                          [!{opt.id}]
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>

@@ -2874,11 +2874,12 @@ kbd {
 }
 
 /* Callouts dropdown picker */
-.callout-dropdown-panel {
-  min-width: 200px;
-  max-height: 280px;
+.prop-popover-menu.callout-popover-menu {
+  min-width: 210px;
+  max-height: 270px;
   overflow-y: auto;
   padding: 6px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
 }
 
 .callout-grid {

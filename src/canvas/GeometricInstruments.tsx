@@ -1,9 +1,16 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { X, RotateCw, Circle, Move, Crosshair } from 'lucide-react';
 import { useBoard } from '../store/board';
 import { uid } from '../model/defaults';
-import type { ShapeElement } from '../model/types';
+import type { ShapeElement, StrokeElement } from '../model/types';
 import { boardApi } from './insert';
+
+function getPageClientOffset(): { left: number; top: number } {
+  const pageEl = document.querySelector('.page') as HTMLElement | null;
+  if (!pageEl) return { left: 0, top: 0 };
+  const r = pageEl.getBoundingClientRect();
+  return { left: r.left, top: r.top };
+}
 
 export function GeometricInstruments() {
   const instruments = useBoard((s) => s.instruments);
@@ -17,39 +24,32 @@ export function GeometricInstruments() {
   const { ruler, protractor, compass } = instruments;
   const isDrawing = tool === 'pen' || tool === 'highlighter';
 
-  // Active drag state
-  const dragRef = useRef<{
-    type: 'ruler-move' | 'ruler-rot' | 'ruler-resize' | 'prot-move' | 'prot-rot' | 'prot-resize' | 'compass-move' | 'compass-needle' | 'compass-pencil' | 'compass-rotate';
-    startX: number;
-    startY: number;
-    startVal: any;
-  } | null>(null);
+  /* -------------------------------------------------------------------------- */
+  /*                               1. RÉGUA (RULER)                             */
+  /* -------------------------------------------------------------------------- */
 
-  // Ruler drag handlers
   const handleRulerMove = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('.inst-control-btn')) return;
+    if ((e.target as HTMLElement).closest('.inst-control-btn') || (e.target as HTMLElement).closest('.inst-handle')) {
+      return;
+    }
     e.stopPropagation();
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      type: 'ruler-move',
-      startX: e.clientX,
-      startY: e.clientY,
-      startVal: { x: ruler.x, y: ruler.y },
-    };
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startRulerX = ruler.x;
+    const startRulerY = ruler.y;
 
     const onMove = (mv: PointerEvent) => {
-      if (!dragRef.current) return;
-      const dx = (mv.clientX - dragRef.current.startX) / zoom;
-      const dy = (mv.clientY - dragRef.current.startY) / zoom;
+      const dx = (mv.clientX - startX) / zoom;
+      const dy = (mv.clientY - startY) / zoom;
       updateInstrument('ruler', {
-        x: dragRef.current.startVal.x + dx,
-        y: dragRef.current.startVal.y + dy,
+        x: Math.round(startRulerX + dx),
+        y: Math.round(startRulerY + dy),
       });
     };
 
     const onUp = (up: PointerEvent) => {
-      dragRef.current = null;
       target.releasePointerCapture(up.pointerId);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -64,17 +64,24 @@ export function GeometricInstruments() {
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
 
+    const pageOffset = getPageClientOffset();
+    const pivotX = pageOffset.left + ruler.x * zoom;
+    const pivotY = pageOffset.top + ruler.y * zoom;
+
+    const startAngle = Math.atan2(e.clientY - pivotY, e.clientX - pivotX);
+    const initialRotation = ruler.rotation;
+
     const onMove = (mv: PointerEvent) => {
-      // Calculate angle from ruler center to mouse in screen coords
-      const rect = target.getBoundingClientRect();
-      const cx = rect.left;
-      const cy = rect.top;
-      const angleRad = Math.atan2(mv.clientY - cy, mv.clientX - cx);
-      let angleDeg = Math.round((angleRad * 180) / Math.PI);
-      // Snap to 15° if close
-      const nearest15 = Math.round(angleDeg / 15) * 15;
-      if (Math.abs(angleDeg - nearest15) < 4) angleDeg = nearest15;
-      updateInstrument('ruler', { rotation: angleDeg });
+      const curAngle = Math.atan2(mv.clientY - pivotY, mv.clientX - pivotX);
+      const deltaDeg = ((curAngle - startAngle) * 180) / Math.PI;
+      let nextDeg = Math.round((initialRotation + deltaDeg) % 360);
+      if (nextDeg < 0) nextDeg += 360;
+
+      // Snap to nearest 15° if close
+      const snap15 = Math.round(nextDeg / 15) * 15;
+      if (Math.abs(nextDeg - snap15) <= 3) nextDeg = snap15 % 360;
+
+      updateInstrument('ruler', { rotation: nextDeg });
     };
 
     const onUp = (up: PointerEvent) => {
@@ -91,13 +98,22 @@ export function GeometricInstruments() {
     e.stopPropagation();
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
+
+    const pageOffset = getPageClientOffset();
+    const pivotX = pageOffset.left + ruler.x * zoom;
+    const pivotY = pageOffset.top + ruler.y * zoom;
+
+    const rad = (ruler.rotation * Math.PI) / 180;
+    const unitX = Math.cos(rad);
+    const unitY = Math.sin(rad);
+
     const startLen = ruler.length;
-    const startX = e.clientX;
+    const startProj = ((e.clientX - pivotX) / zoom) * unitX + ((e.clientY - pivotY) / zoom) * unitY;
 
     const onMove = (mv: PointerEvent) => {
-      const dx = (mv.clientX - startX) / zoom;
-      const newLen = Math.max(200, Math.min(1000, startLen + dx));
-      updateInstrument('ruler', { length: Math.round(newLen) });
+      const curProj = ((mv.clientX - pivotX) / zoom) * unitX + ((mv.clientY - pivotY) / zoom) * unitY;
+      const nextLen = Math.max(160, Math.min(1200, Math.round(startLen + (curProj - startProj))));
+      updateInstrument('ruler', { length: nextLen });
     };
 
     const onUp = (up: PointerEvent) => {
@@ -110,31 +126,32 @@ export function GeometricInstruments() {
     window.addEventListener('pointerup', onUp);
   };
 
-  // Protractor drag handlers
+  /* -------------------------------------------------------------------------- */
+  /*                           2. TRANSFERIDOR (PROTRACTOR)                     */
+  /* -------------------------------------------------------------------------- */
+
   const handleProtractorMove = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('.inst-control-btn')) return;
+    if ((e.target as HTMLElement).closest('.inst-control-btn') || (e.target as HTMLElement).closest('.inst-handle')) {
+      return;
+    }
     e.stopPropagation();
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      type: 'prot-move',
-      startX: e.clientX,
-      startY: e.clientY,
-      startVal: { x: protractor.x, y: protractor.y },
-    };
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startProtX = protractor.x;
+    const startProtY = protractor.y;
 
     const onMove = (mv: PointerEvent) => {
-      if (!dragRef.current) return;
-      const dx = (mv.clientX - dragRef.current.startX) / zoom;
-      const dy = (mv.clientY - dragRef.current.startY) / zoom;
+      const dx = (mv.clientX - startX) / zoom;
+      const dy = (mv.clientY - startY) / zoom;
       updateInstrument('protractor', {
-        x: dragRef.current.startVal.x + dx,
-        y: dragRef.current.startVal.y + dy,
+        x: Math.round(startProtX + dx),
+        y: Math.round(startProtY + dy),
       });
     };
 
     const onUp = (up: PointerEvent) => {
-      dragRef.current = null;
       target.releasePointerCapture(up.pointerId);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -149,15 +166,26 @@ export function GeometricInstruments() {
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
 
+    const pageOffset = getPageClientOffset();
+    const originX = protractor.x + protractor.radius;
+    const originY = protractor.y + protractor.radius;
+    const pivotX = pageOffset.left + originX * zoom;
+    const pivotY = pageOffset.top + originY * zoom;
+
+    const startAngle = Math.atan2(e.clientY - pivotY, e.clientX - pivotX);
+    const initialRotation = protractor.rotation;
+
     const onMove = (mv: PointerEvent) => {
-      const rect = target.getBoundingClientRect();
-      const cx = rect.left;
-      const cy = rect.top;
-      const angleRad = Math.atan2(mv.clientY - cy, mv.clientX - cx);
-      let angleDeg = Math.round((angleRad * 180) / Math.PI);
-      const nearest15 = Math.round(angleDeg / 15) * 15;
-      if (Math.abs(angleDeg - nearest15) < 4) angleDeg = nearest15;
-      updateInstrument('protractor', { rotation: angleDeg });
+      const curAngle = Math.atan2(mv.clientY - pivotY, mv.clientX - pivotX);
+      const deltaDeg = ((curAngle - startAngle) * 180) / Math.PI;
+      let nextDeg = Math.round((initialRotation + deltaDeg) % 360);
+      if (nextDeg < 0) nextDeg += 360;
+
+      // Snap to nearest 15°
+      const snap15 = Math.round(nextDeg / 15) * 15;
+      if (Math.abs(nextDeg - snap15) <= 3) nextDeg = snap15 % 360;
+
+      updateInstrument('protractor', { rotation: nextDeg });
     };
 
     const onUp = (up: PointerEvent) => {
@@ -170,31 +198,32 @@ export function GeometricInstruments() {
     window.addEventListener('pointerup', onUp);
   };
 
-  // Compass drag & draw handlers
-  const handleCompassMove = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('.inst-control-btn')) return;
+  /* -------------------------------------------------------------------------- */
+  /*                              3. COMPASSO (COMPASS)                         */
+  /* -------------------------------------------------------------------------- */
+
+  const handleCompassNeedleMove = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('.inst-control-btn') || (e.target as HTMLElement).closest('.inst-handle')) {
+      return;
+    }
     e.stopPropagation();
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      type: 'compass-move',
-      startX: e.clientX,
-      startY: e.clientY,
-      startVal: { x: compass.x, y: compass.y },
-    };
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startCompX = compass.x;
+    const startCompY = compass.y;
 
     const onMove = (mv: PointerEvent) => {
-      if (!dragRef.current) return;
-      const dx = (mv.clientX - dragRef.current.startX) / zoom;
-      const dy = (mv.clientY - dragRef.current.startY) / zoom;
+      const dx = (mv.clientX - startX) / zoom;
+      const dy = (mv.clientY - startY) / zoom;
       updateInstrument('compass', {
-        x: dragRef.current.startVal.x + dx,
-        y: dragRef.current.startVal.y + dy,
+        x: Math.round(startCompX + dx),
+        y: Math.round(startCompY + dy),
       });
     };
 
     const onUp = (up: PointerEvent) => {
-      dragRef.current = null;
       target.releasePointerCapture(up.pointerId);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -208,13 +237,14 @@ export function GeometricInstruments() {
     e.stopPropagation();
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
-    const startRadius = compass.radius;
-    const startX = e.clientX;
+    const pageOffset = getPageClientOffset();
+    const needleClientX = pageOffset.left + compass.x * zoom;
+    const needleClientY = pageOffset.top + compass.y * zoom;
 
     const onMove = (mv: PointerEvent) => {
-      const dx = (mv.clientX - startX) / zoom;
-      const newRad = Math.max(30, Math.min(350, startRadius + dx));
-      updateInstrument('compass', { radius: Math.round(newRad) });
+      const distPx = Math.hypot(mv.clientX - needleClientX, mv.clientY - needleClientY) / zoom;
+      const newRad = Math.max(30, Math.min(420, Math.round(distPx)));
+      updateInstrument('compass', { radius: newRad });
     };
 
     const onUp = (up: PointerEvent) => {
@@ -227,7 +257,95 @@ export function GeometricInstruments() {
     window.addEventListener('pointerup', onUp);
   };
 
-  const handleDrawCompassCircle = () => {
+  const handleCompassRotatePencil = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    const pageOffset = getPageClientOffset();
+    const needleClientX = pageOffset.left + compass.x * zoom;
+    const needleClientY = pageOffset.top + compass.y * zoom;
+
+    const rad0 = (compass.angle * Math.PI) / 180;
+    const p0 = {
+      x: +(compass.x + compass.radius * Math.cos(rad0)).toFixed(1),
+      y: +(compass.y + compass.radius * Math.sin(rad0)).toFixed(1),
+    };
+    const strokePts: number[][] = [[p0.x, p0.y, 0.5]];
+    const penStyle = useBoard.getState().toolStyles.pen;
+
+    useBoard.getState().setDraft({
+      kind: 'stroke',
+      points: strokePts,
+      style: { ...penStyle },
+      thinning: 0.6,
+      simulatePressure: true,
+    });
+
+    const onMove = (mv: PointerEvent) => {
+      const angleRad = Math.atan2(mv.clientY - needleClientY, mv.clientX - needleClientX);
+      let deg = Math.round((angleRad * 180) / Math.PI);
+      if (deg < 0) deg += 360;
+      updateInstrument('compass', { angle: deg });
+
+      const ptX = +(compass.x + compass.radius * Math.cos(angleRad)).toFixed(1);
+      const ptY = +(compass.y + compass.radius * Math.sin(angleRad)).toFixed(1);
+      const last = strokePts[strokePts.length - 1];
+      if (Math.hypot(last[0] - ptX, last[1] - ptY) >= 2) {
+        strokePts.push([ptX, ptY, 0.5]);
+        useBoard.getState().setDraft({
+          kind: 'stroke',
+          points: strokePts,
+          style: { ...penStyle },
+          thinning: 0.6,
+          simulatePressure: true,
+        });
+      }
+    };
+
+    const onUp = (up: PointerEvent) => {
+      target.releasePointerCapture(up.pointerId);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      useBoard.getState().setDraft(null);
+
+      if (strokePts.length > 5) {
+        const pad = penStyle.strokeWidth / 2 + 1;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const [x, y] of strokePts) {
+          minX = Math.min(minX, x);
+          minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+        }
+        const elX = Math.floor(minX - pad);
+        const elY = Math.floor(minY - pad);
+        const elW = Math.ceil(maxX - minX + pad * 2);
+        const elH = Math.ceil(maxY - minY + pad * 2);
+        const strokeEl: StrokeElement = {
+          id: uid(),
+          type: 'stroke',
+          x: elX,
+          y: elY,
+          w: elW,
+          h: elH,
+          baseW: elW,
+          baseH: elH,
+          rotation: 0,
+          style: { ...penStyle },
+          points: strokePts.map(([px, py, pr]) => [+(px - elX).toFixed(2), +(py - elY).toFixed(2), +pr.toFixed(3)]),
+          thinning: 0.6,
+          simulatePressure: true,
+        };
+        addElements([strokeEl], { select: true });
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const handleDrawCompassCircle = (e: React.MouseEvent | React.PointerEvent) => {
+    e.stopPropagation();
     const penStyle = toolStyles.pen;
     const el: ShapeElement = {
       id: uid(),
@@ -251,8 +369,39 @@ export function GeometricInstruments() {
     addElements([el], { select: true });
   };
 
+  /* ---------------------- Symmetrical Compass Geometry ---------------------- */
+  const compAngleRad = (compass.angle * Math.PI) / 180;
+  const pencilX = compass.x + compass.radius * Math.cos(compAngleRad);
+  const pencilY = compass.y + compass.radius * Math.sin(compAngleRad);
+
+  // Midpoint between needle and pencil
+  const midX = (compass.x + pencilX) / 2;
+  const midY = (compass.y + pencilY) / 2;
+
+  // Symmetric arm length L
+  const armLen = Math.max(130, compass.radius * 0.75 + 45);
+  const halfR = compass.radius / 2;
+  const hingeH = Math.sqrt(Math.max(25, armLen * armLen - halfR * halfR));
+
+  // Perpendicular unit vector pointing "up"
+  const perpX = Math.sin(compAngleRad);
+  const perpY = -Math.cos(compAngleRad);
+
+  // Top hinge point H
+  const hingeX = midX + hingeH * perpX;
+  const hingeY = midY + hingeH * perpY;
+
+  // Crossbar midpoint for radius adjustment handle
+  const barT = 0.55; // 55% from hinge to tips
+  const barNeedleX = hingeX + (compass.x - hingeX) * barT;
+  const barNeedleY = hingeY + (compass.y - hingeY) * barT;
+  const barPencilX = hingeX + (pencilX - hingeX) * barT;
+  const barPencilY = hingeY + (pencilY - hingeY) * barT;
+  const barMidX = (barNeedleX + barPencilX) / 2;
+  const barMidY = (barNeedleY + barPencilY) / 2;
+
   return (
-    <div className="geometric-instruments-layer">
+    <div className="geometric-instruments-layer" style={{ pointerEvents: 'none' }}>
       {/* 1. RÉGUA (RULER) */}
       {ruler.active && (
         <div
@@ -286,7 +435,7 @@ export function GeometricInstruments() {
             </div>
             <div className="inst-ruler-label">RÉGUA (CM)</div>
 
-            {/* Drag Handle (always active to move) */}
+            {/* Move handle in the center of the ruler */}
             <div
               className="inst-drag-handle"
               style={{ pointerEvents: 'auto' }}
@@ -297,12 +446,16 @@ export function GeometricInstruments() {
               <span>Mover</span>
             </div>
 
-            {/* Controls */}
+            {/* Controls (Centralizar, Fechar) */}
             <div className="inst-ruler-controls" style={{ pointerEvents: 'auto' }}>
               <button
                 type="button"
                 className="inst-control-btn center"
-                onClick={() => centerInstrument('ruler', boardApi.viewportCenter())}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  centerInstrument('ruler', boardApi.viewportCenter());
+                }}
                 title="Centralizar régua na tela visível"
               >
                 <Crosshair size={13} />
@@ -310,7 +463,11 @@ export function GeometricInstruments() {
               <button
                 type="button"
                 className="inst-control-btn close"
-                onClick={() => updateInstrument('ruler', { active: false })}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateInstrument('ruler', { active: false });
+                }}
                 title="Fechar régua"
               >
                 <X size={14} />
@@ -414,7 +571,7 @@ export function GeometricInstruments() {
             })}
           </svg>
 
-          {/* Drag Handle */}
+          {/* Move Handle */}
           <div
             className="inst-drag-handle prot-drag-handle"
             style={{
@@ -445,7 +602,11 @@ export function GeometricInstruments() {
             <button
               type="button"
               className="inst-control-btn center"
-              onClick={() => centerInstrument('protractor', boardApi.viewportCenter())}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                centerInstrument('protractor', boardApi.viewportCenter());
+              }}
               title="Centralizar transferidor na tela visível"
             >
               <Crosshair size={13} />
@@ -453,7 +614,11 @@ export function GeometricInstruments() {
             <button
               type="button"
               className="inst-control-btn close"
-              onClick={() => updateInstrument('protractor', { active: false })}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                updateInstrument('protractor', { active: false });
+              }}
               title="Fechar transferidor"
             >
               <X size={14} />
@@ -472,57 +637,127 @@ export function GeometricInstruments() {
         </div>
       )}
 
-      {/* 3. COMPASSO (COMPASS) */}
+      {/* 3. COMPASSO REALISTA (COMPASS) */}
       {compass.active && (
-        <div
-          className="inst-compass-wrap"
-          style={{
-            position: 'absolute',
-            left: compass.x - compass.radius,
-            top: compass.y - 60,
-            width: compass.radius * 2,
-            height: compass.radius + 70,
-            pointerEvents: 'auto',
-          }}
-          onPointerDown={handleCompassMove}
-        >
+        <div className="inst-compass-layer" style={{ pointerEvents: 'none' }}>
+          {/* Compass SVG Lines and Arms */}
           <svg
-            className="inst-compass-svg"
-            width={compass.radius * 2}
-            height={compass.radius + 70}
-            viewBox={`0 0 ${compass.radius * 2} ${compass.radius + 70}`}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: '100%',
+              height: '100%',
+              overflow: 'visible',
+              pointerEvents: 'none',
+            }}
           >
-            {/* Compass ghost circle preview */}
+            {/* Ghost circle preview */}
             <circle
-              cx={compass.radius}
-              cy={60}
+              cx={compass.x}
+              cy={compass.y}
               r={compass.radius}
-              fill="rgba(37, 99, 235, 0.04)"
-              stroke="#2563eb"
+              fill="rgba(37, 99, 235, 0.03)"
+              stroke="#3b82f6"
               strokeWidth={1.5}
               strokeDasharray="4 4"
             />
-            {/* Needle center pin (anchor O) */}
-            <circle cx={compass.radius} cy={60} r={5} fill="#dc2626" />
-            <circle cx={compass.radius} cy={60} r={2} fill="#ffffff" />
 
-            {/* Pencil leg (drawing tip P) */}
-            <circle cx={compass.radius * 2} cy={60} r={5} fill="#2563eb" />
-            <circle cx={compass.radius * 2} cy={60} r={2} fill="#ffffff" />
+            {/* Radius line connecting needle to pencil */}
+            <line
+              x1={compass.x}
+              y1={compass.y}
+              x2={pencilX}
+              y2={pencilY}
+              stroke="rgba(100, 116, 139, 0.35)"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+            />
 
-            {/* Compass arms */}
-            <line x1={compass.radius} y1={60} x2={compass.radius + 15} y2={15} stroke="#475569" strokeWidth={5} strokeLinecap="round" />
-            <line x1={compass.radius * 2} y1={60} x2={compass.radius + 15} y2={15} stroke="#475569" strokeWidth={5} strokeLinecap="round" />
-            <circle cx={compass.radius + 15} cy={15} r={8} fill="#e2e8f0" stroke="#475569" strokeWidth={2} />
+            {/* Adjustable Spreader Crossbar */}
+            <line
+              x1={barNeedleX}
+              y1={barNeedleY}
+              x2={barPencilX}
+              y2={barPencilY}
+              stroke="#64748b"
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+
+            {/* Symmetrical Arm 1 (Needle Leg from Hinge to Needle) */}
+            <line
+              x1={hingeX}
+              y1={hingeY}
+              x2={compass.x}
+              y2={compass.y}
+              stroke="#475569"
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+            {/* Inner highlight */}
+            <line
+              x1={hingeX}
+              y1={hingeY}
+              x2={compass.x}
+              y2={compass.y}
+              stroke="#94a3b8"
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+
+            {/* Symmetrical Arm 2 (Pencil Leg from Hinge to Pencil) */}
+            <line
+              x1={hingeX}
+              y1={hingeY}
+              x2={pencilX}
+              y2={pencilY}
+              stroke="#475569"
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+            {/* Inner highlight */}
+            <line
+              x1={hingeX}
+              y1={hingeY}
+              x2={pencilX}
+              y2={pencilY}
+              stroke="#94a3b8"
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+
+            {/* Top Hinge Knob / Cap */}
+            <circle cx={hingeX} cy={hingeY} r={10} fill="#334155" stroke="#94a3b8" strokeWidth={2} />
+            <circle cx={hingeX} cy={hingeY} r={4} fill="#e2e8f0" />
+
+            {/* Needle Pin at Anchor (O) */}
+            <circle cx={compass.x} cy={compass.y} r={6} fill="#dc2626" stroke="#ffffff" strokeWidth={1.5} />
+            <circle cx={compass.x} cy={compass.y} r={2} fill="#ffffff" />
+
+            {/* Pencil Tip Holder & Graphite Point at (P) */}
+            <circle cx={pencilX} cy={pencilY} r={7} fill="#2563eb" stroke="#ffffff" strokeWidth={1.5} />
+            <circle cx={pencilX} cy={pencilY} r={2.5} fill="#ffffff" />
           </svg>
 
-          {/* Compass Actions */}
-          <div className="inst-compass-actions" style={{ left: compass.radius - 85, top: -35, display: 'flex', gap: '6px' }}>
+          {/* Controls bar above Hinge (Centralizar, Traçar, Fechar) */}
+          <div
+            className="inst-compass-actions"
+            style={{
+              position: 'absolute',
+              left: hingeX - 95,
+              top: hingeY - 38,
+              display: 'flex',
+              gap: '6px',
+              pointerEvents: 'auto',
+            }}
+          >
             <button
               type="button"
               className="inst-action-pill"
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={handleDrawCompassCircle}
-              title="Traçar círculo com o compasso"
+              title="Traçar círculo completo no quadro"
             >
               <Circle size={13} />
               <span>Traçar Círculo</span>
@@ -530,7 +765,11 @@ export function GeometricInstruments() {
             <button
               type="button"
               className="inst-control-btn center"
-              onClick={() => centerInstrument('compass', boardApi.viewportCenter())}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                centerInstrument('compass', boardApi.viewportCenter());
+              }}
               title="Centralizar compasso na tela visível"
             >
               <Crosshair size={13} />
@@ -538,21 +777,89 @@ export function GeometricInstruments() {
             <button
               type="button"
               className="inst-control-btn close"
-              onClick={() => updateInstrument('compass', { active: false })}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                updateInstrument('compass', { active: false });
+              }}
               title="Fechar compasso"
             >
               <X size={14} />
             </button>
           </div>
 
-          {/* Radius adjust handle */}
+          {/* Move Compass Handle at Hinge */}
+          <div
+            className="inst-drag-handle"
+            style={{
+              position: 'absolute',
+              left: hingeX,
+              top: hingeY + 18,
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'auto',
+            }}
+            onPointerDown={handleCompassNeedleMove}
+            title="Arrastar e posicionar compasso"
+          >
+            <Move size={11} />
+            <span>Mover</span>
+          </div>
+
+          {/* Needle Anchor Handle at (x, y) */}
+          <div
+            style={{
+              position: 'absolute',
+              left: compass.x - 14,
+              top: compass.y - 14,
+              width: 28,
+              height: 28,
+              borderRadius: '50%',
+              cursor: 'grab',
+              pointerEvents: 'auto',
+            }}
+            onPointerDown={handleCompassNeedleMove}
+            title="Mover ponta seca (âncora) do compasso"
+          />
+
+          {/* Radius Adjuster Handle on Crossbar */}
           <div
             className="inst-handle inst-radius-handle"
-            style={{ position: 'absolute', left: compass.radius * 2 - 12, top: 48 }}
+            style={{
+              position: 'absolute',
+              left: barMidX - 12,
+              top: barMidY - 12,
+              pointerEvents: 'auto',
+              cursor: 'ew-resize',
+            }}
             onPointerDown={handleCompassRadius}
-            title="Ajustar abertura / raio do compasso"
+            title={`Ajustar abertura / raio: ${compass.radius}px`}
           >
-            <Move size={13} />
+            <Move size={12} />
+          </div>
+
+          {/* Pencil Leg Rotation Handle at (pencilX, pencilY) */}
+          <div
+            style={{
+              position: 'absolute',
+              left: pencilX - 16,
+              top: pencilY - 16,
+              width: 32,
+              height: 32,
+              borderRadius: '50%',
+              border: '2px solid #2563eb',
+              background: 'rgba(37, 99, 235, 0.2)',
+              cursor: 'crosshair',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'auto',
+              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.4)',
+              transition: 'transform 0.1s ease',
+            }}
+            onPointerDown={handleCompassRotatePencil}
+            title="Girar o lápis do compasso para traçar arcos ou círculos"
+          >
+            <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#2563eb' }} />
           </div>
         </div>
       )}
