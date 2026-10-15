@@ -113,13 +113,142 @@ export function recognizeShape(rawPoints: number[][]): RecognizedShape | null {
 
     // 1. Triangle check (3 corners)
     if (corners === 3 && circularity < 0.72) {
+      const p0 = simplified[0];
+      const p1 = simplified[1];
+      const p2 = simplified[2];
+
+      const d01 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const d12 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const d20 = Math.hypot(p0.x - p2.x, p0.y - p2.y);
+
+      // Angles at each vertex in degrees
+      const getAngle = (a: Point, b: Point, c: Point) => {
+        const v1 = { x: a.x - b.x, y: a.y - b.y };
+        const v2 = { x: c.x - b.x, y: c.y - b.y };
+        const l1 = Math.hypot(v1.x, v1.y);
+        const l2 = Math.hypot(v2.x, v2.y);
+        if (l1 === 0 || l2 === 0) return 60;
+        const cos = Math.max(-1, Math.min(1, (v1.x * v2.x + v1.y * v2.y) / (l1 * l2)));
+        return (Math.acos(cos) * 180) / Math.PI;
+      };
+
+      const ang0 = getAngle(p2, p0, p1);
+      const ang1 = getAngle(p0, p1, p2);
+      const ang2 = getAngle(p1, p2, p0);
+
+      const angles = [ang0, ang1, ang2];
+      const ptsArr = [{ ...p0 }, { ...p1 }, { ...p2 }];
+
+      // Check if Right Triangle (one angle close to 90°: 75° to 105°)
+      let rightAngleIdx = -1;
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(angles[i] - 90) < 15) {
+          rightAngleIdx = i;
+          break;
+        }
+      }
+
+      if (rightAngleIdx !== -1) {
+        // Snap right angle to be exact 90°
+        const rCorner = ptsArr[rightAngleIdx];
+        const prevP = ptsArr[(rightAngleIdx + 2) % 3];
+        const nextP = ptsArr[(rightAngleIdx + 1) % 3];
+
+        const uPrev = { x: prevP.x - rCorner.x, y: prevP.y - rCorner.y };
+        const uNext = { x: nextP.x - rCorner.x, y: nextP.y - rCorner.y };
+
+        // If one leg is close to horizontal or vertical, align it to axis
+        if (Math.abs(uPrev.x) < 18 || Math.abs(uPrev.y) < 18) {
+          if (Math.abs(uPrev.x) < 18) prevP.x = rCorner.x;
+          else prevP.y = rCorner.y;
+          // make next leg orthogonal
+          if (prevP.x === rCorner.x) nextP.y = rCorner.y;
+          else nextP.x = rCorner.x;
+        } else if (Math.abs(uNext.x) < 18 || Math.abs(uNext.y) < 18) {
+          if (Math.abs(uNext.x) < 18) nextP.x = rCorner.x;
+          else nextP.y = rCorner.y;
+          if (nextP.x === rCorner.x) prevP.y = rCorner.y;
+          else prevP.x = rCorner.x;
+        } else {
+          // Project next leg to be exactly perpendicular to prev leg
+          const lenPrev = Math.hypot(uPrev.x, uPrev.y);
+          if (lenPrev > 0) {
+            const perp = { x: -uPrev.y / lenPrev, y: uPrev.x / lenPrev };
+            const lenNext = Math.hypot(uNext.x, uNext.y);
+            const dot = uNext.x * perp.x + uNext.y * perp.y;
+            const sign = dot >= 0 ? 1 : -1;
+            nextP.x = rCorner.x + perp.x * lenNext * sign;
+            nextP.y = rCorner.y + perp.y * lenNext * sign;
+          }
+        }
+      } else {
+        // Check Equilateral Triangle: all 3 sides nearly equal
+        const sides = [d01, d12, d20];
+        const maxS = Math.max(...sides);
+        const minS = Math.min(...sides);
+        const meanS = (d01 + d12 + d20) / 3;
+
+        if ((maxS - minS) / meanS < 0.18) {
+          // Equilateral triangle
+          const cx = (p0.x + p1.x + p2.x) / 3;
+          const cy = (p0.y + p1.y + p2.y) / 3;
+          const R = (Math.hypot(p0.x - cx, p0.y - cy) + Math.hypot(p1.x - cx, p1.y - cy) + Math.hypot(p2.x - cx, p2.y - cy)) / 3;
+          const baseAngle = Math.atan2(p0.y - cy, p0.x - cx);
+          ptsArr[0] = { x: cx + R * Math.cos(baseAngle), y: cy + R * Math.sin(baseAngle) };
+          ptsArr[1] = { x: cx + R * Math.cos(baseAngle + (2 * Math.PI) / 3), y: cy + R * Math.sin(baseAngle + (2 * Math.PI) / 3) };
+          ptsArr[2] = { x: cx + R * Math.cos(baseAngle + (4 * Math.PI) / 3), y: cy + R * Math.sin(baseAngle + (4 * Math.PI) / 3) };
+        } else {
+          // Check Isosceles: two sides nearly equal
+          let isoBase = -1;
+          if (Math.abs(d01 - d20) / Math.max(d01, d20) < 0.15) isoBase = 1;
+          else if (Math.abs(d01 - d12) / Math.max(d01, d12) < 0.15) isoBase = 2;
+          else if (Math.abs(d12 - d20) / Math.max(d12, d20) < 0.15) isoBase = 0;
+
+          if (isoBase !== -1) {
+            const apexIdx = (isoBase + 2) % 3;
+            const b1Idx = isoBase % 3;
+            const b2Idx = (isoBase + 1) % 3;
+            const b1 = ptsArr[b1Idx];
+            const b2 = ptsArr[b2Idx];
+            const apex = ptsArr[apexIdx];
+            const midBase = { x: (b1.x + b2.x) / 2, y: (b1.y + b2.y) / 2 };
+            const baseVec = { x: b2.x - b1.x, y: b2.y - b1.y };
+            const baseLen = Math.hypot(baseVec.x, baseVec.y);
+            if (baseLen > 0) {
+              const perp = { x: -baseVec.y / baseLen, y: baseVec.x / baseLen };
+              const apexVec = { x: apex.x - midBase.x, y: apex.y - midBase.y };
+              const hProj = apexVec.x * perp.x + apexVec.y * perp.y;
+              ptsArr[apexIdx] = { x: midBase.x + perp.x * hProj, y: midBase.y + perp.y * hProj };
+            }
+          }
+          // Otherwise, remains clean Scalene triangle with user's exact drawn corners!
+        }
+      }
+
+      // Compute bounding box for the normalized polygon points
+      let tMinX = Infinity, tMinY = Infinity, tMaxX = -Infinity, tMaxY = -Infinity;
+      for (const p of ptsArr) {
+        if (p.x < tMinX) tMinX = p.x;
+        if (p.x > tMaxX) tMaxX = p.x;
+        if (p.y < tMinY) tMinY = p.y;
+        if (p.y > tMaxY) tMaxY = p.y;
+      }
+      const tW = Math.max(10, +(tMaxX - tMinX).toFixed(2));
+      const tH = Math.max(10, +(tMaxY - tMinY).toFixed(2));
+
+      const normPts: Point[] = ptsArr.map((p) => ({
+        x: +(p.x - tMinX).toFixed(2),
+        y: +(p.y - tMinY).toFixed(2),
+      }));
+
       return {
-        kind: 'shape',
-        shapeKind: 'triangle',
-        x: minX,
-        y: minY,
-        w,
-        h,
+        kind: 'polygon',
+        sides: 3,
+        points: normPts,
+        x: +tMinX.toFixed(2),
+        y: +tMinY.toFixed(2),
+        w: tW,
+        h: tH,
         rotation: 0,
       };
     }

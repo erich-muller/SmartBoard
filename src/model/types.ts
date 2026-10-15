@@ -47,7 +47,7 @@ export interface StrokeElement extends BaseElement {
   simulatePressure: boolean;
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'double-arrow';
+export type ShapeKind = 'rect' | 'ellipse' | 'triangle' | 'right-triangle' | 'line' | 'arrow' | 'double-arrow';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';
@@ -165,5 +165,42 @@ export interface Box {
   y: number;
   w: number;
   h: number;
+}
+
+export interface RulerState {
+  active: boolean;
+  x: number;
+  y: number;
+  length: number;
+  rotation: number;
+}
+
+export interface ProtractorState {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  rotation: number;
+}
+
+export interface CompassState {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  angle: number;
+}
+
+export interface InstrumentsState {
+  ruler: RulerState;
+  protractor: ProtractorState;
+  compass: CompassState;
+}
+
+export interface CalculatorState {
+  open: boolean;
+  mode: 'simple' | 'scientific';
+  x: number;
+  y: number;
 }
 

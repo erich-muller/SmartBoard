@@ -9,6 +9,7 @@ import { PersonaSwitcher } from './components/PersonaSwitcher';
 import { PageModal } from './components/PageModal';
 import { EmbedModal } from './components/EmbedModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { Calculator } from './components/Calculator';
 import { boardApi } from './canvas/insert';
 import { finishActiveBezier, cancelActiveBezier } from './tools/bezier';
 
@@ -200,6 +201,7 @@ export function App() {
         <PersonaSwitcher />
         <PropertiesBar />
         <Toolbar />
+        <Calculator />
       </main>
 
       {/* Modals */}

@@ -25,9 +25,9 @@ import {
 } from 'lucide-react';
 import { useBoard, selectPage, type ElementPatch } from '../store/board';
 import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS, SOLID_KINDS } from '../model/defaults';
-import type { DashStyle, PolygonElement, ShapeElement, SolidElement, SolidKind, Style, TextElement } from '../model/types';
+import type { BezierElement, DashStyle, PolygonElement, ShapeElement, SolidElement, SolidKind, Style, TextElement } from '../model/types';
 import { ELEMENT_DEFS } from '../elements/registry';
-import { generateRegularPolygon } from '../lib/curves';
+import { generateRegularPolygon, normalizeElementBounds } from '../lib/curves';
 
 const STROKE_WIDTHS = [2, 4, 8, 14, 20];
 const FONT_SIZES = [16, 20, 24, 32, 44, 60];
@@ -145,6 +145,12 @@ export function PropertiesBar() {
   const handleToggleVertexEdit = () => {
     if (!single) return;
     if (vertexEditId === single.id) {
+      if (single.type === 'polygon' || single.type === 'bezier') {
+        const norm = normalizeElementBounds(single as PolygonElement | BezierElement);
+        if (norm) {
+          updateElements([single.id], norm);
+        }
+      }
       setVertexEditId(null);
       return;
     }
@@ -168,6 +174,18 @@ export function PropertiesBar() {
       } else if (shp.shape === 'triangle') {
         const points = [
           { x: shp.w / 2, y: 0 },
+          { x: shp.w, y: shp.h },
+          { x: 0, y: shp.h },
+        ];
+        updateElements([shp.id], {
+          type: 'polygon',
+          sides: 3,
+          points,
+        } as unknown as ElementPatch);
+        setVertexEditId(shp.id);
+      } else if (shp.shape === 'right-triangle') {
+        const points = [
+          { x: 0, y: 0 },
           { x: shp.w, y: shp.h },
           { x: 0, y: shp.h },
         ];

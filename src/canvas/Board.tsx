@@ -4,6 +4,7 @@ import { useBoard, selectPage, getPage } from '../store/board';
 import { ElementView } from '../elements/ElementView';
 import { PageBackground } from './PageBackground';
 import { DraftLayer, SelectionOverlay } from './Overlay';
+import { GeometricInstruments } from './GeometricInstruments';
 import { TOOLS, handTool } from '../tools';
 import type { ToolContext, ToolHandler } from '../tools/types';
 import { finishActiveBezier } from '../tools/bezier';
@@ -366,6 +367,7 @@ export function Board() {
                 />
               ))}
             </div>
+            <GeometricInstruments />
             <DraftLayer />
             <SelectionOverlay />
           </div>

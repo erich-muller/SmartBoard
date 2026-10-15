@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  BezierNode, BoardDocument, BoardElement, Discipline, Page, Point, ShapeKind, SolidKind, Style, ToolId,
+  BezierNode, BoardDocument, BoardElement, CalculatorState, Discipline, InstrumentsState, Page, Point, ShapeKind, SolidKind, Style, ToolId,
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
@@ -41,6 +41,8 @@ export interface BoardState {
   future: BoardDocument[];
   clipboard: BoardElement[];
   dialog: DialogId;
+  calculator: CalculatorState;
+  instruments: InstrumentsState;
 
   setDiscipline: (discipline: Discipline) => void;
   setTool: (tool: ToolId) => void;
@@ -53,6 +55,11 @@ export interface BoardState {
   setDialog: (dialog: DialogId) => void;
   setGuides: (guides: SnapGuide[]) => void;
   setDraft: (draft: Draft | null) => void;
+
+  setCalculator: (patch: Partial<CalculatorState>) => void;
+  toggleCalculator: () => void;
+  updateInstrument: <K extends keyof InstrumentsState>(name: K, patch: Partial<InstrumentsState[K]>) => void;
+  toggleInstrument: (name: keyof InstrumentsState) => void;
 
   pushHistory: () => void;
   undo: () => void;
@@ -117,6 +124,35 @@ export const useBoard = create<BoardState>()((set, get) => ({
   future: [],
   clipboard: [],
   dialog: null,
+  calculator: {
+    open: false,
+    mode: 'simple',
+    x: 80,
+    y: 120,
+  },
+  instruments: {
+    ruler: {
+      active: false,
+      x: 180,
+      y: 220,
+      length: 460,
+      rotation: 0,
+    },
+    protractor: {
+      active: false,
+      x: 340,
+      y: 320,
+      radius: 200,
+      rotation: 0,
+    },
+    compass: {
+      active: false,
+      x: 360,
+      y: 360,
+      radius: 120,
+      angle: 0,
+    },
+  },
 
   setDiscipline: (discipline) => set({ discipline }),
   setTool: (tool) => {
@@ -141,6 +177,23 @@ export const useBoard = create<BoardState>()((set, get) => ({
   setDialog: (dialog) => set({ dialog }),
   setGuides: (guides) => set({ guides }),
   setDraft: (draft) => set({ draft }),
+
+  setCalculator: (patch) => set((s) => ({ calculator: { ...s.calculator, ...patch } })),
+  toggleCalculator: () => set((s) => ({ calculator: { ...s.calculator, open: !s.calculator.open } })),
+  updateInstrument: (name, patch) =>
+    set((s) => ({
+      instruments: {
+        ...s.instruments,
+        [name]: { ...s.instruments[name], ...patch },
+      },
+    })),
+  toggleInstrument: (name) =>
+    set((s) => ({
+      instruments: {
+        ...s.instruments,
+        [name]: { ...s.instruments[name], active: !s.instruments[name].active },
+      },
+    })),
 
   pushHistory: () =>
     set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), s.doc], future: [] })),

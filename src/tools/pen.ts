@@ -2,6 +2,7 @@ import { useBoard } from '../store/board';
 import { uid } from '../model/defaults';
 import type { BoardElement, PolygonElement, ShapeElement, StrokeElement } from '../model/types';
 import { recognizeShape, type RecognizedShape } from '../lib/shapeRecognition';
+import { snapToInstruments } from '../lib/instrumentsSnapping';
 import { coalesced, type ToolHandler } from './types';
 
 let points: number[][] | null = null;
@@ -62,7 +63,8 @@ export function createPenTool(kind: 'pen' | 'highlighter'): ToolHandler {
       clearHoldTimer();
       recognizedElement = null;
       const s = useBoard.getState();
-      const p = ctx.toPage(e);
+      const rawP = ctx.toPage(e);
+      const p = snapToInstruments(rawP, s.instruments);
       points = [[p.x, p.y, pressureOf(e)]];
 
       s.setDraft({
@@ -79,7 +81,8 @@ export function createPenTool(kind: 'pen' | 'highlighter'): ToolHandler {
       if (!points || (s.draft?.kind !== 'stroke' && s.draft?.kind !== 'shapeRecognition')) return;
 
       for (const ev of coalesced(e)) {
-        const p = ctx.toPage(ev);
+        const rawP = ctx.toPage(ev);
+        const p = snapToInstruments(rawP, s.instruments);
         const last = points[points.length - 1];
         if (Math.abs(last[0] - p.x) + Math.abs(last[1] - p.y) < 0.4) continue;
         points.push([p.x, p.y, pressureOf(ev)]);

@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useBoard, selectPage } from '../store/board';
 import { aabb, unionBoxes } from '../model/geometry';
 import { freehandPath } from '../lib/freehand';
-import { bezierNodesToPath } from '../lib/curves';
-import type { BezierElement, BoardElement, PolygonElement } from '../model/types';
+import { bezierNodesToPath, normalizeElementBounds } from '../lib/curves';
+import type { BezierElement, BoardElement, Point, PolygonElement } from '../model/types';
 import type { HandleId } from '../tools/select';
 import { ElementView } from '../elements/ElementView';
 
@@ -93,11 +94,131 @@ function rotateDelta(dx: number, dy: number, angleDeg: number) {
   };
 }
 
-/** Interactive overlay for freely dragging and inserting vertices on polygons and curves */
+interface AngleSnapInfo {
+  corner: Point;
+  leg1: Point;
+  leg2: Point;
+}
+
+function snapPolygonVertex(
+  curr: Point,
+  prev: Point,
+  next: Point,
+  thresholdDeg = 7
+): { point: Point; snap: AngleSnapInfo | null } {
+  let x = curr.x;
+  let y = curr.y;
+
+  // 1. Orthogonal grid snap with adjacent points
+  if (Math.abs(x - prev.x) < 7) x = prev.x;
+  if (Math.abs(y - prev.y) < 7) y = prev.y;
+  if (Math.abs(x - next.x) < 7) x = next.x;
+  if (Math.abs(y - next.y) < 7) y = next.y;
+
+  // 2. Check 90° angle at current vertex
+  const v1 = { x: prev.x - x, y: prev.y - y };
+  const v2 = { x: next.x - x, y: next.y - y };
+  const d1 = Math.hypot(v1.x, v1.y);
+  const d2 = Math.hypot(v2.x, v2.y);
+
+  if (d1 > 1e-2 && d2 > 1e-2) {
+    const cosAngle = (v1.x * v2.x + v1.y * v2.y) / (d1 * d2);
+    const angleDeg = (Math.acos(Math.max(-1, Math.min(1, cosAngle))) * 180) / Math.PI;
+    if (Math.abs(angleDeg - 90) < thresholdDeg) {
+      if (Math.abs(v1.x) < 12) x = prev.x;
+      else if (Math.abs(v1.y) < 12) y = prev.y;
+      else if (Math.abs(v2.x) < 12) x = next.x;
+      else if (Math.abs(v2.y) < 12) y = next.y;
+
+      return {
+        point: { x: +x.toFixed(2), y: +y.toFixed(2) },
+        snap: { corner: { x, y }, leg1: prev, leg2: next },
+      };
+    }
+  }
+
+  // 3. Check 90° angle at prev vertex (prev->curr perp to prev->next)
+  const uBase = { x: next.x - prev.x, y: next.y - prev.y };
+  const uCurr = { x: x - prev.x, y: y - prev.y };
+  const dBase = Math.hypot(uBase.x, uBase.y);
+  const dCurr = Math.hypot(uCurr.x, uCurr.y);
+  if (dBase > 1e-2 && dCurr > 1e-2) {
+    const cosAngle = (uBase.x * uCurr.x + uBase.y * uCurr.y) / (dBase * dCurr);
+    const angleDeg = (Math.acos(Math.max(-1, Math.min(1, cosAngle))) * 180) / Math.PI;
+    if (Math.abs(angleDeg - 90) < thresholdDeg) {
+      const perp = { x: -uBase.y / dBase, y: uBase.x / dBase };
+      const proj = uCurr.x * perp.x + uCurr.y * perp.y;
+      const snappedPt = { x: +(prev.x + perp.x * proj).toFixed(2), y: +(prev.y + perp.y * proj).toFixed(2) };
+      return {
+        point: snappedPt,
+        snap: { corner: prev, leg1: snappedPt, leg2: next },
+      };
+    }
+  }
+
+  // 4. Check 90° angle at next vertex
+  const wBase = { x: prev.x - next.x, y: prev.y - next.y };
+  const wCurr = { x: x - next.x, y: y - next.y };
+  const dwBase = Math.hypot(wBase.x, wBase.y);
+  const dwCurr = Math.hypot(wCurr.x, wCurr.y);
+  if (dwBase > 1e-2 && dwCurr > 1e-2) {
+    const cosAngle = (wBase.x * wCurr.x + wBase.y * wCurr.y) / (dwBase * dwCurr);
+    const angleDeg = (Math.acos(Math.max(-1, Math.min(1, cosAngle))) * 180) / Math.PI;
+    if (Math.abs(angleDeg - 90) < thresholdDeg) {
+      const perp = { x: -wBase.y / dwBase, y: wBase.x / dwBase };
+      const proj = wCurr.x * perp.x + wCurr.y * perp.y;
+      const snappedPt = { x: +(next.x + perp.x * proj).toFixed(2), y: +(next.y + perp.y * proj).toFixed(2) };
+      return {
+        point: snappedPt,
+        snap: { corner: next, leg1: snappedPt, leg2: prev },
+      };
+    }
+  }
+
+  return { point: { x: +x.toFixed(2), y: +y.toFixed(2) }, snap: null };
+}
+
+function RightAngleMarker({ snap }: { snap: AngleSnapInfo }) {
+  const { corner, leg1, leg2 } = snap;
+  const d1 = Math.hypot(leg1.x - corner.x, leg1.y - corner.y) || 1;
+  const d2 = Math.hypot(leg2.x - corner.x, leg2.y - corner.y) || 1;
+  const size = 15;
+  const u1 = { x: ((leg1.x - corner.x) / d1) * size, y: ((leg1.y - corner.y) / d1) * size };
+  const u2 = { x: ((leg2.x - corner.x) / d2) * size, y: ((leg2.y - corner.y) / d2) * size };
+  const p1 = { x: corner.x + u1.x, y: corner.y + u1.y };
+  const p2 = { x: corner.x + u1.x + u2.x, y: corner.y + u1.y + u2.y };
+  const p3 = { x: corner.x + u2.x, y: corner.y + u2.y };
+
+  return (
+    <svg
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: '100%',
+        height: '100%',
+        overflow: 'visible',
+        pointerEvents: 'none',
+        zIndex: 50,
+      }}
+    >
+      <path
+        d={`M${p1.x},${p1.y} L${p2.x},${p2.y} L${p3.x},${p3.y}`}
+        fill="rgba(37, 99, 235, 0.2)"
+        stroke="#2563eb"
+        strokeWidth={2}
+      />
+      <circle cx={corner.x + (u1.x + u2.x) * 0.45} cy={corner.y + (u1.y + u2.y) * 0.45} r={2} fill="#2563eb" />
+    </svg>
+  );
+}
+
+/** Interactive overlay for freely dragging, removing, and inserting vertices on polygons and curves */
 function VertexEditOverlay() {
   const vertexEditId = useBoard((s) => s.vertexEditId);
   const elements = useBoard((s) => selectPage(s).elements);
   const updateElements = useBoard((s) => s.updateElements);
+  const [activeSnap, setActiveSnap] = useState<AngleSnapInfo | null>(null);
 
   if (!vertexEditId) return null;
   const el = elements.find((e) => e.id === vertexEditId);
@@ -116,31 +237,71 @@ function VertexEditOverlay() {
 
   if (el.type === 'polygon') {
     const poly = el as PolygonElement;
+    const n = poly.points.length;
+
+    const handleRemoveVertex = (index: number) => {
+      const curPoly = selectPage(useBoard.getState()).elements.find((x) => x.id === poly.id) as PolygonElement | undefined;
+      if (!curPoly || curPoly.points.length <= 3) return;
+      const basePts = [...curPoly.points];
+      basePts.splice(index, 1);
+      const updatedEl: PolygonElement = { ...curPoly, points: basePts, sides: basePts.length };
+      const norm = normalizeElementBounds(updatedEl);
+      useBoard.getState().pushHistory();
+      updateElements([poly.id], {
+        points: norm ? norm.points : basePts,
+        sides: basePts.length,
+        ...(norm || {}),
+      });
+    };
+
     return (
       <div className="vertex-edit-layer" style={wrapStyle}>
+        {activeSnap && <RightAngleMarker snap={activeSnap} />}
+
         {poly.points.map((pt, i) => {
           return (
             <div
               key={i}
               className="vertex-dot"
               style={{ left: pt.x, top: pt.y }}
-              title={`Vértice ${i + 1} (Arraste para mover)`}
+              title={`Vértice ${i + 1} (Arraste para mover • Duplo clique ou clique direito para remover)`}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleRemoveVertex(i);
+              }}
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleRemoveVertex(i);
+              }}
               onPointerDown={(e) => {
                 e.stopPropagation();
+                if (e.altKey) {
+                  handleRemoveVertex(i);
+                  return;
+                }
                 const target = e.currentTarget;
                 target.setPointerCapture(e.pointerId);
                 const zoom = useBoard.getState().zoom;
                 const startX = e.clientX;
                 const startY = e.clientY;
                 const startPt = { ...poly.points[i] };
+                const prevPt = poly.points[(i - 1 + n) % n];
+                const nextPt = poly.points[(i + 1) % n];
 
                 const onMove = (mv: PointerEvent) => {
                   const rawDx = (mv.clientX - startX) / zoom;
                   const rawDy = (mv.clientY - startY) / zoom;
                   const { dx, dy } = rotateDelta(rawDx, rawDy, poly.rotation || 0);
+
+                  const cand = { x: startPt.x + dx, y: startPt.y + dy };
+                  const { point: snappedPt, snap } = snapPolygonVertex(cand, prevPt, nextPt);
+                  setActiveSnap(snap);
+
                   const curPoly = selectPage(useBoard.getState()).elements.find((x) => x.id === poly.id) as PolygonElement | undefined;
                   const basePts = curPoly?.points ? [...curPoly.points] : [...poly.points];
-                  basePts[i] = { x: +(startPt.x + dx).toFixed(2), y: +(startPt.y + dy).toFixed(2) };
+                  basePts[i] = snappedPt;
                   updateElements([poly.id], { points: basePts });
                 };
 
@@ -148,6 +309,15 @@ function VertexEditOverlay() {
                   target.releasePointerCapture(up.pointerId);
                   window.removeEventListener('pointermove', onMove);
                   window.removeEventListener('pointerup', onUp);
+                  setActiveSnap(null);
+
+                  const curPoly = selectPage(useBoard.getState()).elements.find((x) => x.id === poly.id) as PolygonElement | undefined;
+                  if (curPoly) {
+                    const norm = normalizeElementBounds(curPoly);
+                    if (norm) {
+                      updateElements([poly.id], norm);
+                    }
+                  }
                   useBoard.getState().pushHistory();
                 };
 
@@ -178,8 +348,14 @@ function VertexEditOverlay() {
                   x: +mx.toFixed(2),
                   y: +my.toFixed(2),
                 });
+                const updatedEl: PolygonElement = { ...(curPoly || poly), points: basePts, sides: basePts.length };
+                const norm = normalizeElementBounds(updatedEl);
                 useBoard.getState().pushHistory();
-                updateElements([poly.id], { points: basePts, sides: basePts.length });
+                updateElements([poly.id], {
+                  points: norm?.points || basePts,
+                  sides: basePts.length,
+                  ...(norm || {}),
+                });
               }}
             >
               +
@@ -192,6 +368,21 @@ function VertexEditOverlay() {
 
   if (el.type === 'bezier') {
     const bez = el as BezierElement;
+
+    const handleRemoveNode = (index: number) => {
+      const curBez = selectPage(useBoard.getState()).elements.find((x) => x.id === bez.id) as BezierElement | undefined;
+      if (!curBez || curBez.nodes.length <= 2) return;
+      const baseNodes = [...curBez.nodes];
+      baseNodes.splice(index, 1);
+      const updatedEl: BezierElement = { ...curBez, nodes: baseNodes };
+      const norm = normalizeElementBounds(updatedEl);
+      useBoard.getState().pushHistory();
+      updateElements([bez.id], {
+        nodes: norm?.nodes || baseNodes,
+        ...(norm || {}),
+      });
+    };
+
     return (
       <div className="vertex-edit-layer" style={wrapStyle}>
         {bez.nodes.map((node, i) => {
@@ -200,9 +391,23 @@ function VertexEditOverlay() {
               key={i}
               className="vertex-dot bezier-node-dot"
               style={{ left: node.x, top: node.y }}
-              title={`Ponto Bézier ${i + 1}`}
+              title={`Ponto Bézier ${i + 1} (Arraste para mover • Duplo clique ou clique direito para remover)`}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleRemoveNode(i);
+              }}
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleRemoveNode(i);
+              }}
               onPointerDown={(e) => {
                 e.stopPropagation();
+                if (e.altKey) {
+                  handleRemoveNode(i);
+                  return;
+                }
                 const target = e.currentTarget;
                 target.setPointerCapture(e.pointerId);
                 const zoom = useBoard.getState().zoom;
@@ -224,6 +429,14 @@ function VertexEditOverlay() {
                   target.releasePointerCapture(up.pointerId);
                   window.removeEventListener('pointermove', onMove);
                   window.removeEventListener('pointerup', onUp);
+
+                  const curBez = selectPage(useBoard.getState()).elements.find((x) => x.id === bez.id) as BezierElement | undefined;
+                  if (curBez) {
+                    const norm = normalizeElementBounds(curBez);
+                    if (norm) {
+                      updateElements([bez.id], norm);
+                    }
+                  }
                   useBoard.getState().pushHistory();
                 };
 
@@ -255,8 +468,13 @@ function VertexEditOverlay() {
                   x: +mx.toFixed(2),
                   y: +my.toFixed(2),
                 });
+                const updatedEl: BezierElement = { ...(curBez || bez), nodes: baseNodes };
+                const norm = normalizeElementBounds(updatedEl);
                 useBoard.getState().pushHistory();
-                updateElements([bez.id], { nodes: baseNodes });
+                updateElements([bez.id], {
+                  nodes: norm?.nodes || baseNodes,
+                  ...(norm || {}),
+                });
               }}
             >
               +

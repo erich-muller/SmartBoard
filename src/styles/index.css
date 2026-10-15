@@ -2326,4 +2326,459 @@ kbd {
   color: #56b6c2 !important;
 }
 
+/* ------------------------------- Calculator -------------------------------- */
+
+.calc-floating-widget {
+  position: absolute;
+  z-index: 100;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
+  padding: 12px;
+  width: 290px;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calc-floating-widget.is-scientific {
+  width: 440px;
+}
+
+.calc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: grab;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.calc-header:active {
+  cursor: grabbing;
+}
+
+.calc-title-area {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.calc-mode-switcher {
+  display: flex;
+  background: #f1f5f9;
+  border-radius: var(--radius-full);
+  padding: 2px;
+  gap: 2px;
+}
+
+.calc-mode-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.calc-mode-btn.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.calc-close-btn {
+  border: none;
+  background: transparent;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.calc-close-btn:hover {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+.calc-screen {
+  background: #0f172a;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  color: #ffffff;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calc-expr-line {
+  font-size: 0.82rem;
+  color: #94a3b8;
+  min-height: 1.1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-result-line {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-family: 'Fira Code', monospace;
+  min-height: 1.3em;
+  overflow-x: auto;
+}
+
+.calc-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.calc-board-insert-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.calc-board-insert-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.calc-angle-btn {
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 3px 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.calc-keypad {
+  display: flex;
+  gap: 8px;
+}
+
+.calc-sci-col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  width: 140px;
+}
+
+.calc-main-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  flex: 1;
+}
+
+.calc-key {
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #f8fafc;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.calc-key:hover {
+  background: #e2e8f0;
+}
+
+.calc-key:active {
+  transform: scale(0.96);
+}
+
+.calc-key.fn {
+  font-size: 0.75rem;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.calc-key.op {
+  background: #ede9fe;
+  color: #6366f1;
+  font-weight: 700;
+}
+
+.calc-key.action {
+  background: #fee2e2;
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.calc-key.equals {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.calc-key.equals:hover {
+  background: var(--primary-hover);
+}
+
+/* -------------------------- Geometric Instruments -------------------------- */
+
+.geometric-instruments-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 38;
+}
+
+.inst-control-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #64748b;
+  transition: all 0.15s ease;
+}
+
+.inst-control-btn:hover {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+.inst-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  z-index: 40;
+  transition: transform 0.12s ease;
+}
+
+.inst-handle:hover {
+  transform: scale(1.15);
+}
+
+.inst-handle:active {
+  cursor: grabbing;
+}
+
+/* Ruler */
+.inst-ruler-wrap {
+  cursor: move;
+}
+
+.inst-ruler-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: rgba(254, 240, 138, 0.45);
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(202, 138, 4, 0.5);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.inst-ruler-ticks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+}
+
+.ruler-tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  background: #713f12;
+}
+
+.ruler-tick.cm {
+  height: 24px;
+  width: 1.5px;
+}
+
+.ruler-tick.mm {
+  height: 14px;
+}
+
+.ruler-cm-num {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #713f12;
+  font-family: 'Fira Code', monospace;
+}
+
+.inst-ruler-label {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  color: rgba(113, 63, 18, 0.6);
+  letter-spacing: 0.1em;
+}
+
+.inst-ruler-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+/* Protractor */
+.inst-protractor-wrap {
+  cursor: move;
+}
+
+.inst-protractor-svg {
+  overflow: visible;
+}
+
+.protractor-body-path {
+  fill: rgba(219, 234, 254, 0.45);
+  stroke: rgba(37, 99, 235, 0.5);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.1));
+}
+
+/* Compass */
+.inst-compass-wrap {
+  cursor: move;
+}
+
+.inst-compass-svg {
+  overflow: visible;
+}
+
+.inst-compass-actions {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inst-action-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-full);
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.inst-action-pill:hover {
+  background: #1d4ed8;
+  transform: scale(1.04);
+}
+
+/* Geometry Unified Menu Tabs */
+.geo-dropdown-tabs {
+  display: flex;
+  gap: 4px;
+  background: #f1f5f9;
+  border-radius: var(--radius-md);
+  padding: 3px;
+  margin-bottom: 8px;
+}
+
+.geo-tab-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 4px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.geo-tab-btn.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.geo-single-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--text-main);
+  transition: all 0.15s ease;
+}
+
+.geo-single-opt:hover {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.geo-single-opt.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
 

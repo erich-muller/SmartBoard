@@ -23,6 +23,10 @@ import {
   Cone,
   CircleDot,
   Lasso,
+  Shapes,
+  Calculator as CalcIcon,
+  Ruler as RulerIcon,
+  Compass as CompassIcon,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
 import type { ShapeKind, SolidKind } from '../model/types';
@@ -33,6 +37,7 @@ const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
   rect: Square,
   ellipse: Circle,
   triangle: Triangle,
+  'right-triangle': Triangle,
   line: Minus,
   arrow: ArrowRight,
   'double-arrow': MoveHorizontal,
@@ -41,11 +46,12 @@ const SHAPE_ICONS: Record<ShapeKind, typeof Square> = {
 const ALL_SHAPE_ITEMS: { id: ShapeKind | 'polygon'; label: string; icon: typeof Square }[] = [
   { id: 'rect', label: 'Retângulo', icon: Square },
   { id: 'ellipse', label: 'Círculo', icon: Circle },
-  { id: 'triangle', label: 'Triângulo', icon: Triangle },
-  { id: 'polygon', label: 'Polígono', icon: Hexagon },
-  { id: 'line', label: 'Linha', icon: Minus },
-  { id: 'arrow', label: 'Seta', icon: ArrowRight },
-  { id: 'double-arrow', label: 'Seta dupla', icon: MoveHorizontal },
+  { id: 'triangle', label: 'Triângulo Isósceles', icon: Triangle },
+  { id: 'right-triangle', label: 'Triângulo Retângulo', icon: Triangle },
+  { id: 'polygon', label: 'Polígono Regular', icon: Hexagon },
+  { id: 'line', label: 'Linha Reta', icon: Minus },
+  { id: 'arrow', label: 'Seta Direcional', icon: ArrowRight },
+  { id: 'double-arrow', label: 'Seta Dupla', icon: MoveHorizontal },
 ];
 
 const SOLID_ICONS: Record<SolidKind, typeof Box> = {
@@ -72,17 +78,32 @@ export function Toolbar() {
   const setSolidKind = useBoard((s) => s.setSolidKind);
   const setDialog = useBoard((s) => s.setDialog);
 
+  const instruments = useBoard((s) => s.instruments);
+  const toggleInstrument = useBoard((s) => s.toggleInstrument);
+  const calculator = useBoard((s) => s.calculator);
+  const toggleCalculator = useBoard((s) => s.toggleCalculator);
+
   const [selectMenuOpen, setSelectMenuOpen] = useState(false);
-  const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
-  const [solidMenuOpen, setSolidMenuOpen] = useState(false);
+  const [geoMenuOpen, setGeoMenuOpen] = useState(false);
+  const [geoTab, setGeoTab] = useState<'2d' | 'bezier' | '3d'>('2d');
+  const [instMenuOpen, setInstMenuOpen] = useState(false);
+
   const selectMenuRef = useRef<HTMLDivElement>(null);
-  const shapeMenuRef = useRef<HTMLDivElement>(null);
-  const solidMenuRef = useRef<HTMLDivElement>(null);
+  const geoMenuRef = useRef<HTMLDivElement>(null);
+  const instMenuRef = useRef<HTMLDivElement>(null);
+
   const [lastSelectTool, setLastSelectTool] = useState<'select' | 'lasso' | 'hand'>('select');
+  const [lastGeoTool, setLastGeoTool] = useState<'shape' | 'polygon' | 'bezier' | 'solid'>('shape');
 
   useEffect(() => {
     if (currentTool === 'select' || currentTool === 'lasso' || currentTool === 'hand') {
       setLastSelectTool(currentTool);
+    }
+    if (currentTool === 'shape' || currentTool === 'polygon' || currentTool === 'bezier' || currentTool === 'solid') {
+      setLastGeoTool(currentTool);
+      if (currentTool === 'solid') setGeoTab('3d');
+      else if (currentTool === 'bezier') setGeoTab('bezier');
+      else setGeoTab('2d');
     }
   }, [currentTool]);
 
@@ -92,11 +113,11 @@ export function Toolbar() {
       if (selectMenuRef.current && !selectMenuRef.current.contains(e.target as Node)) {
         setSelectMenuOpen(false);
       }
-      if (shapeMenuRef.current && !shapeMenuRef.current.contains(e.target as Node)) {
-        setShapeMenuOpen(false);
+      if (geoMenuRef.current && !geoMenuRef.current.contains(e.target as Node)) {
+        setGeoMenuOpen(false);
       }
-      if (solidMenuRef.current && !solidMenuRef.current.contains(e.target as Node)) {
-        setSolidMenuOpen(false);
+      if (instMenuRef.current && !instMenuRef.current.contains(e.target as Node)) {
+        setInstMenuOpen(false);
       }
     };
     window.addEventListener('mousedown', handler);
@@ -105,14 +126,25 @@ export function Toolbar() {
 
   const isSelectActive = currentTool === 'select' || currentTool === 'lasso' || currentTool === 'hand';
   const ActiveSelectIcon = currentTool === 'lasso' ? Lasso : currentTool === 'hand' ? Hand : MousePointer;
-  const isShapeActive = currentTool === 'shape' || currentTool === 'polygon';
-  const ActiveShapeIcon = currentTool === 'polygon' ? Hexagon : (SHAPE_ICONS[shapeKind] || Square);
-  const ActiveSolidIcon = SOLID_ICONS[solidKind] || Box;
+
+  const isGeoActive = currentTool === 'shape' || currentTool === 'polygon' || currentTool === 'bezier' || currentTool === 'solid';
+  const ActiveGeoIcon =
+    currentTool === 'polygon'
+      ? Hexagon
+      : currentTool === 'bezier'
+      ? Spline
+      : currentTool === 'solid'
+      ? (SOLID_ICONS[solidKind] || Box)
+      : currentTool === 'shape'
+      ? (SHAPE_ICONS[shapeKind] || Square)
+      : Shapes;
+
+  const hasActiveInstrument = instruments.ruler.active || instruments.protractor.active || instruments.compass.active;
 
   return (
     <nav className="toolbar-container" aria-label="Ferramentas do quadro">
       <div className="toolbar-pill">
-        {/* Selection & Navigation Tools Group */}
+        {/* 1. Selection & Navigation Tools Group */}
         <div className="shape-tool-wrapper" ref={selectMenuRef}>
           <button
             type="button"
@@ -161,7 +193,7 @@ export function Toolbar() {
 
         <div className="toolbar-divider" />
 
-        {/* Pen */}
+        {/* 2. Pen */}
         <button
           type="button"
           className={`tool-btn ${currentTool === 'pen' ? 'active' : ''}`}
@@ -173,7 +205,7 @@ export function Toolbar() {
           <span className="tool-shortcut">P</span>
         </button>
 
-        {/* Highlighter */}
+        {/* 3. Highlighter */}
         <button
           type="button"
           className={`tool-btn ${currentTool === 'highlighter' ? 'active' : ''}`}
@@ -185,7 +217,7 @@ export function Toolbar() {
           <span className="tool-shortcut">H</span>
         </button>
 
-        {/* Eraser */}
+        {/* 4. Eraser */}
         <button
           type="button"
           className={`tool-btn ${currentTool === 'eraser' ? 'active' : ''}`}
@@ -199,118 +231,132 @@ export function Toolbar() {
 
         <div className="toolbar-divider" />
 
-        {/* Shape with Popover (including Polygon) */}
-        <div className="shape-tool-wrapper" ref={shapeMenuRef}>
+        {/* 5. UNIFIED GEOMETRY & SHAPES MENU (2D, Bézier, 3D) */}
+        <div className="shape-tool-wrapper" ref={geoMenuRef}>
           <button
             type="button"
-            className={`tool-btn shape-trigger ${isShapeActive ? 'active' : ''}`}
+            className={`tool-btn shape-trigger ${isGeoActive ? 'active' : ''}`}
             onClick={() => {
-              if (isShapeActive) {
-                setShapeMenuOpen(!shapeMenuOpen);
+              if (isGeoActive) {
+                setGeoMenuOpen(!geoMenuOpen);
               } else {
-                setTool('shape');
+                setTool(lastGeoTool);
               }
             }}
-            title="Formas geométricas & Polígonos (R)"
-            aria-label="Formas geométricas"
+            title="Formas Geométricas 2D, Bézier e Sólidos 3D (R, B, 3)"
+            aria-label="Formas e Geometria"
           >
-            <ActiveShapeIcon size={20} />
-            <ChevronUp size={12} className={`shape-chevron ${shapeMenuOpen ? 'open' : ''}`} />
+            <ActiveGeoIcon size={20} />
+            <ChevronUp size={12} className={`shape-chevron ${geoMenuOpen ? 'open' : ''}`} />
           </button>
 
-          {shapeMenuOpen && (
-            <div className="shape-dropdown" role="menu">
-              <div className="shape-dropdown-grid">
-                {ALL_SHAPE_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const isSelected =
-                    item.id === 'polygon'
-                      ? currentTool === 'polygon'
-                      : currentTool === 'shape' && shapeKind === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
-                      onClick={() => {
-                        if (item.id === 'polygon') {
-                          setTool('polygon');
-                        } else {
-                          setShapeKind(item.id);
-                          setTool('shape');
-                        }
-                        setShapeMenuOpen(false);
-                      }}
-                      title={item.label}
-                    >
-                      <Icon size={18} />
-                      <span className="shape-opt-label">{item.label}</span>
-                    </button>
-                  );
-                })}
+          {geoMenuOpen && (
+            <div className="shape-dropdown" role="menu" style={{ minWidth: '310px' }}>
+              <div className="geo-dropdown-tabs">
+                <button
+                  type="button"
+                  className={`geo-tab-btn ${geoTab === '2d' ? 'active' : ''}`}
+                  onClick={() => setGeoTab('2d')}
+                >
+                  Formas 2D
+                </button>
+                <button
+                  type="button"
+                  className={`geo-tab-btn ${geoTab === 'bezier' ? 'active' : ''}`}
+                  onClick={() => setGeoTab('bezier')}
+                >
+                  Curva Bézier
+                </button>
+                <button
+                  type="button"
+                  className={`geo-tab-btn ${geoTab === '3d' ? 'active' : ''}`}
+                  onClick={() => setGeoTab('3d')}
+                >
+                  Sólidos 3D
+                </button>
               </div>
+
+              {geoTab === '2d' && (
+                <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                  {ALL_SHAPE_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    const isSelected =
+                      item.id === 'polygon'
+                        ? currentTool === 'polygon'
+                        : currentTool === 'shape' && shapeKind === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          if (item.id === 'polygon') {
+                            setTool('polygon');
+                            setLastGeoTool('polygon');
+                          } else {
+                            setShapeKind(item.id);
+                            setTool('shape');
+                            setLastGeoTool('shape');
+                          }
+                          setGeoMenuOpen(false);
+                        }}
+                        title={item.label}
+                      >
+                        <Icon size={18} />
+                        <span className="shape-opt-label">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {geoTab === 'bezier' && (
+                <div style={{ padding: '6px' }}>
+                  <button
+                    type="button"
+                    className={`geo-single-opt ${currentTool === 'bezier' ? 'active' : ''}`}
+                    onClick={() => {
+                      setTool('bezier');
+                      setLastGeoTool('bezier');
+                      setGeoMenuOpen(false);
+                    }}
+                  >
+                    <Spline size={20} />
+                    <span>Curva de Bézier Contínua (B)</span>
+                  </button>
+                </div>
+              )}
+
+              {geoTab === '3d' && (
+                <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {SOLID_KINDS.map((sk) => {
+                    const Icon = SOLID_ICONS[sk.id] || Box;
+                    const isSelected = currentTool === 'solid' && solidKind === sk.id;
+                    return (
+                      <button
+                        key={sk.id}
+                        type="button"
+                        className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          setSolidKind(sk.id);
+                          setTool('solid');
+                          setLastGeoTool('solid');
+                          setGeoMenuOpen(false);
+                        }}
+                        title={sk.label}
+                      >
+                        <Icon size={18} />
+                        <span className="shape-opt-label">{sk.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Bezier Tool */}
-        <button
-          type="button"
-          className={`tool-btn ${currentTool === 'bezier' ? 'active' : ''}`}
-          onClick={() => setTool('bezier')}
-          title="Curva de Bézier (B)"
-          aria-label="Curva de Bézier"
-        >
-          <Spline size={20} />
-          <span className="tool-shortcut">B</span>
-        </button>
-
-        {/* 3D Solids with Popover */}
-        <div className="shape-tool-wrapper" ref={solidMenuRef}>
-          <button
-            type="button"
-            className={`tool-btn shape-trigger ${currentTool === 'solid' ? 'active' : ''}`}
-            onClick={() => {
-              if (currentTool === 'solid') {
-                setSolidMenuOpen(!solidMenuOpen);
-              } else {
-                setTool('solid');
-              }
-            }}
-            title="Sólidos geométricos 3D (3)"
-            aria-label="Sólidos geométricos"
-          >
-            <ActiveSolidIcon size={20} />
-            <ChevronUp size={12} className={`shape-chevron ${solidMenuOpen ? 'open' : ''}`} />
-            <span className="tool-shortcut">3</span>
-          </button>
-
-          {solidMenuOpen && (
-            <div className="shape-dropdown" role="menu">
-              <div className="shape-dropdown-grid">
-                {SOLID_KINDS.map((sk) => {
-                  const Icon = SOLID_ICONS[sk.id] || Box;
-                  return (
-                    <button
-                      key={sk.id}
-                      type="button"
-                      className={`shape-opt-btn ${solidKind === sk.id ? 'active' : ''}`}
-                      onClick={() => {
-                        setSolidKind(sk.id);
-                        setTool('solid');
-                        setSolidMenuOpen(false);
-                      }}
-                      title={sk.label}
-                    >
-                      <Icon size={18} />
-                      <span className="shape-opt-label">{sk.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
+        {/* 6. Text Tool */}
         <button
           type="button"
           className={`tool-btn ${currentTool === 'text' ? 'active' : ''}`}
@@ -324,7 +370,68 @@ export function Toolbar() {
 
         <div className="toolbar-divider" />
 
-        {/* Insert Image */}
+        {/* 7. Geometric Construction Instruments (Régua, Transferidor, Compasso) */}
+        <div className="shape-tool-wrapper" ref={instMenuRef}>
+          <button
+            type="button"
+            className={`tool-btn shape-trigger ${hasActiveInstrument ? 'active' : ''}`}
+            onClick={() => setInstMenuOpen(!instMenuOpen)}
+            title="Instrumentos de Geometria (Régua, Transferidor, Compasso)"
+            aria-label="Instrumentos de Geometria"
+          >
+            <RulerIcon size={20} />
+            <ChevronUp size={12} className={`shape-chevron ${instMenuOpen ? 'open' : ''}`} />
+          </button>
+
+          {instMenuOpen && (
+            <div className="shape-dropdown" role="menu" style={{ minWidth: '220px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <button
+                  type="button"
+                  className={`shape-opt-btn ${instruments.ruler.active ? 'active' : ''}`}
+                  style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                  onClick={() => toggleInstrument('ruler')}
+                >
+                  <RulerIcon size={18} />
+                  <span className="shape-opt-label">Régua Graduada</span>
+                </button>
+                <button
+                  type="button"
+                  className={`shape-opt-btn ${instruments.protractor.active ? 'active' : ''}`}
+                  style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                  onClick={() => toggleInstrument('protractor')}
+                >
+                  <CircleDot size={18} />
+                  <span className="shape-opt-label">Transferidor 180°</span>
+                </button>
+                <button
+                  type="button"
+                  className={`shape-opt-btn ${instruments.compass.active ? 'active' : ''}`}
+                  style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                  onClick={() => toggleInstrument('compass')}
+                >
+                  <CompassIcon size={18} />
+                  <span className="shape-opt-label">Compasso de Traçado</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 8. Calculator Tool */}
+        <button
+          type="button"
+          className={`tool-btn ${calculator.open ? 'active' : ''}`}
+          onClick={toggleCalculator}
+          title="Calculadora Básica & Científica"
+          aria-label="Calculadora"
+        >
+          <CalcIcon size={20} />
+        </button>
+
+        <div className="toolbar-divider" />
+
+        {/* 9. Insert Image */}
         <button
           type="button"
           className="tool-btn"
@@ -335,7 +442,7 @@ export function Toolbar() {
           <ImageIcon size={20} />
         </button>
 
-        {/* Insert Embed (Iframe / Webpage) */}
+        {/* 10. Insert Embed (Iframe / Webpage) */}
         <button
           type="button"
           className="tool-btn"
