@@ -24,7 +24,9 @@ export const ELEMENT_DEFS: Record<ElementType, ElementDefinition> = {
   polygon: { label: 'Polígono', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
   solid: { label: 'Sólido 3D', styleKeys: ['stroke', 'fill', 'strokeWidth', 'dash', 'opacity'], resize: 'free' },
   circuit: { label: 'Componente Elétrico', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'free' },
-  optic: { label: 'Elemento Óptico', styleKeys: ['stroke', 'fill', 'strokeWidth', 'opacity'], resize: 'free' },
-  mechanics: { label: 'Componente de Mecânica', styleKeys: ['stroke', 'fill', 'strokeWidth', 'opacity'], resize: 'free' },
+  optic: { label: 'Elemento Óptico', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'free' },
+  mechanics: { label: 'Componente de Mecânica', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'free' },
+  atom: { label: 'Modelo Atômico', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'aspect' },
+  plane: { label: 'Plano Cartesiano', styleKeys: ['stroke', 'strokeWidth', 'opacity'], resize: 'free' },
 };
 

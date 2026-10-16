@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 import type {
-  BezierNode, BoardDocument, BoardElement, CalculatorState, CircuitElement, CircuitKind, Discipline, InstrumentsState, MechanicsKind, OpticKind, Page, Point, ProtractorState, RulerState, ShapeKind, SolidKind, Style, ToolId,
+  BezierNode, BoardDocument, BoardElement, CalculatorState, CircuitElement, CircuitKind, Discipline, InstrumentsState, MechanicsKind, OpticKind, Page, PlaneKind, Point, ProtractorState, RulerState, ShapeKind, SolidKind, Style, ToolId,
 } from '../model/types';
 import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
 import { finishActiveBezier } from '../tools/bezier';
+import { finishActiveWire } from '../tools/physics';
 
 const HISTORY_LIMIT = 120;
 
@@ -12,7 +13,6 @@ export type DialogId =
   | 'page'
   | 'embed'
   | 'periodic-table'
-  | 'atom-model'
   | 'reactions'
   | 'glassware'
   | null;
@@ -39,6 +39,7 @@ export interface BoardState {
   circuitKind: CircuitKind;
   opticKind: OpticKind;
   mechanicsKind: MechanicsKind;
+  planeKind: PlaneKind;
   vertexEditId: string | null;
   toolStyles: Record<ToolId, Style>;
   selectedIds: string[];
@@ -62,6 +63,7 @@ export interface BoardState {
   setCircuitKind: (kind: CircuitKind) => void;
   setOpticKind: (kind: OpticKind) => void;
   setMechanicsKind: (kind: MechanicsKind) => void;
+  setPlaneKind: (kind: PlaneKind) => void;
   toggleCircuitState: (id: string) => void;
   setVertexEditId: (id: string | null) => void;
   setToolStyle: (tool: ToolId, patch: Partial<Style>) => void;
@@ -130,6 +132,7 @@ export const useBoard = create<BoardState>()((set, get) => ({
   circuitKind: 'resistor',
   opticKind: 'mirror-concave',
   mechanicsKind: 'pulley',
+  planeKind: 'xy',
   vertexEditId: null,
   toolStyles: structuredClone(DEFAULT_TOOL_STYLES),
   selectedIds: [],
@@ -178,6 +181,9 @@ export const useBoard = create<BoardState>()((set, get) => ({
     if (get().tool === 'bezier' && tool !== 'bezier') {
       finishActiveBezier();
     }
+    if (get().tool === 'circuit' && get().circuitKind === 'wire' && tool !== 'circuit') {
+      finishActiveWire();
+    }
     set({
       tool,
       selectedIds: tool === 'select' || tool === 'lasso' || tool === 'text' ? get().selectedIds : [],
@@ -188,9 +194,15 @@ export const useBoard = create<BoardState>()((set, get) => ({
   setShapeKind: (shapeKind) => set({ shapeKind }),
   setPolygonSides: (polygonSides) => set({ polygonSides }),
   setSolidKind: (solidKind) => set({ solidKind }),
-  setCircuitKind: (circuitKind) => set({ circuitKind }),
+  setCircuitKind: (circuitKind) => {
+    if (get().circuitKind === 'wire' && circuitKind !== 'wire') {
+      finishActiveWire();
+    }
+    set({ circuitKind });
+  },
   setOpticKind: (opticKind) => set({ opticKind }),
   setMechanicsKind: (mechanicsKind) => set({ mechanicsKind }),
+  setPlaneKind: (planeKind) => set({ planeKind }),
   toggleCircuitState: (id: string) => {
     const s = get();
     const page = s.doc.pages.find((p) => p.id === s.pageId);

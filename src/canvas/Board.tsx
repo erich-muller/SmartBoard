@@ -8,8 +8,9 @@ import { GeometricInstruments } from './GeometricInstruments';
 import { TOOLS, handTool } from '../tools';
 import type { ToolContext, ToolHandler } from '../tools/types';
 import { finishActiveBezier } from '../tools/bezier';
+import { finishActiveWire } from '../tools/physics';
 import { aabb } from '../model/geometry';
-import type { CircuitElement, MechanicsElement, OpticElement, Point } from '../model/types';
+import type { CircuitElement, MechanicsElement, OpticElement, PlaneElement, Point } from '../model/types';
 import { uid } from '../model/defaults';
 import { defaultCircuitProps, defaultOpticProps, defaultMechanicsProps } from '../tools/physics';
 import { boardApi, insertEmbed, insertImageFile, insertImageSrc, IMAGE_URL_RE } from './insert';
@@ -279,6 +280,10 @@ export function Board() {
       finishActiveBezier();
       return;
     }
+    if (s.tool === 'circuit' && s.circuitKind === 'wire') {
+      finishActiveWire();
+      return;
+    }
 
     let id = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId;
     if (!id && s.selectedIds.length === 1) {
@@ -295,7 +300,11 @@ export function Board() {
     if (el?.type === 'text') {
       s.setSelection([el.id]);
       s.beginEdit(el.id);
-    } else if (el?.type === 'polygon' || el?.type === 'bezier') {
+    } else if (
+      el?.type === 'polygon' ||
+      el?.type === 'bezier' ||
+      (el?.type === 'circuit' && el.circuitKind === 'wire' && el.nodes)
+    ) {
       s.setVertexEditId(el.id);
       s.setSelection([el.id]);
     } else if (el?.type === 'embed') {
@@ -315,7 +324,8 @@ export function Board() {
           t === 'Files' ||
           t === 'text/uri-list' ||
           t === 'text/plain' ||
-          t === 'application/smartboard-physics'
+          t === 'application/smartboard-physics' ||
+          t === 'application/smartboard-plane'
       )
     ) {
       e.preventDefault();
@@ -326,7 +336,39 @@ export function Board() {
     e.preventDefault();
     const at = ctx.toPage(e);
 
-    // 1. Check physics component drag
+    // 1. Check plane drag
+    const planeData = e.dataTransfer.getData('application/smartboard-plane');
+    if (planeData) {
+      try {
+        const item = JSON.parse(planeData);
+        const s = useBoard.getState();
+        const defaultSize = item.kind === 'xyz' ? 340 : 320;
+        const el: PlaneElement = {
+          id: uid(),
+          type: 'plane',
+          planeKind: item.kind,
+          x: Math.round(at.x - defaultSize / 2),
+          y: Math.round(at.y - defaultSize / 2),
+          w: defaultSize,
+          h: defaultSize,
+          rotation: 0,
+          style: { ...s.toolStyles.plane },
+          gridStep: item.kind === 'xyz' ? 45 : 40,
+          showNumbers: true,
+          showGrid: true,
+          fontSize: 12,
+          pitch: 25,
+          yaw: 35,
+        };
+        s.addElements([el], { select: true });
+        s.setSelection([el.id]);
+        return;
+      } catch (err) {
+        console.error('Failed to parse plane drag data', err);
+      }
+    }
+
+    // 2. Check physics component drag
     const physData = e.dataTransfer.getData('application/smartboard-physics');
     if (physData) {
       try {

@@ -159,6 +159,27 @@ export function cancelActiveBezier() {
   useBoard.getState().setDraft(null);
 }
 
+export function undoLastBezierNode(): boolean {
+  if (currentNodes.length > 0) {
+    currentNodes.pop();
+    const s = useBoard.getState();
+    if (currentNodes.length === 0) {
+      s.setDraft(null);
+    } else {
+      const last = currentNodes[currentNodes.length - 1];
+      s.setDraft({
+        kind: 'bezier',
+        nodes: currentNodes,
+        current: { x: last.x, y: last.y },
+        style: { ...s.toolStyles.bezier },
+        closed: false,
+      });
+    }
+    return true;
+  }
+  return false;
+}
+
 export function hasActiveBezier(): boolean {
   return currentNodes.length > 0;
 }

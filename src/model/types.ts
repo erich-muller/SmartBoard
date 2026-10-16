@@ -119,6 +119,9 @@ export interface CircuitElement extends BaseElement {
   closed?: boolean;
   lit?: boolean;
   showLabel?: boolean;
+  fontSize?: number;
+  componentHeight?: number;
+  nodes?: BezierNode[];
 }
 
 export type OpticKind =
@@ -134,6 +137,7 @@ export interface OpticElement extends BaseElement {
   focalLength: number;
   showAxis?: boolean;
   showPoints?: boolean;
+  fontSize?: number;
 }
 
 export type MechanicsKind = 'ground' | 'pulley' | 'spring';
@@ -143,11 +147,41 @@ export interface MechanicsElement extends BaseElement {
   mechanicsKind: MechanicsKind;
   hatchSide?: 'bottom' | 'top' | 'left' | 'right';
   hatchSpacing?: number;
+  hatchLength?: number;
+  hatchFlip?: boolean;
   pulleyRadius?: number;
+  wheelPos?: Point; // Center of pulley wheel relative to element origin
+  cord1?: Point; // End of cord 1 relative to element origin
+  cord2?: Point; // End of cord 2 relative to element origin
   cordLeftY?: number;
   cordRightY?: number;
   coils?: number;
   deltaX?: number;
+}
+
+export interface AtomElement extends BaseElement {
+  type: 'atom';
+  protons: number;
+  neutrons: number;
+  electrons: number;
+  symbol?: string;
+  elementName?: string;
+  showLabels?: boolean;
+  fontSize?: number;
+  particleSize?: number;
+}
+
+export type PlaneKind = 'xy' | 'xyz';
+
+export interface PlaneElement extends BaseElement {
+  type: 'plane';
+  planeKind: PlaneKind;
+  gridStep: number;
+  showNumbers: boolean;
+  showGrid?: boolean;
+  fontSize?: number;
+  pitch?: number;
+  yaw?: number;
 }
 
 export type BoardElement =
@@ -161,7 +195,9 @@ export type BoardElement =
   | SolidElement
   | CircuitElement
   | OpticElement
-  | MechanicsElement;
+  | MechanicsElement
+  | AtomElement
+  | PlaneElement;
 
 export type ElementType = BoardElement['type'];
 
@@ -205,7 +241,9 @@ export type ToolId =
   | 'text'
   | 'circuit'
   | 'optic'
-  | 'mechanics';
+  | 'mechanics'
+  | 'atom'
+  | 'plane';
 
 export type Discipline = 'math' | 'physics' | 'chemistry' | 'general';
 

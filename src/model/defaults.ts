@@ -99,6 +99,8 @@ export const DEFAULT_TOOL_STYLES: Record<ToolId, Style> = {
   circuit: { ...BASE_STYLE, stroke: '#1f2937', fill: 'transparent', strokeWidth: 3 },
   optic: { ...BASE_STYLE, stroke: '#0284c7', fill: 'rgba(56, 189, 248, 0.1)', strokeWidth: 3 },
   mechanics: { ...BASE_STYLE, stroke: '#374151', fill: '#f3f4f6', strokeWidth: 3 },
+  atom: { ...BASE_STYLE, stroke: '#0284c7', fill: 'transparent', strokeWidth: 2 },
+  plane: { ...BASE_STYLE, stroke: '#334155', fill: 'transparent', strokeWidth: 2 },
 };
 
 export const DEFAULT_BACKGROUND: PageBackground = { color: '#ffffff', pattern: 'grid', spacing: 32 };

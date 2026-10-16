@@ -2,14 +2,57 @@ import { useBoard, selectPage } from '../store/board';
 import {
   aabb, boxesIntersect, center, normalizeAngle, pointInElement, rotatePoint, snapAngle, snapBox, unionBoxes,
 } from '../model/geometry';
-import type { BezierElement, BoardElement, Box, Point, PolygonElement, TextElement } from '../model/types';
+import type {
+  BezierElement,
+  BoardElement,
+  Box,
+  CircuitElement,
+  MechanicsElement,
+  OpticElement,
+  PlaneElement,
+  Point,
+  PolygonElement,
+  TextElement,
+} from '../model/types';
 import { uid } from '../model/defaults';
 import { ELEMENT_DEFS } from '../elements/registry';
 import type { ToolContext, ToolHandler } from './types';
+import { linearGeometry } from './physics';
+import { getMechanicsSnapPoints, getCircuitSnapPoints, findSnapPoint } from '../lib/physicsSnapping';
 
-export type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rot';
+export type HandleId =
+  | 'nw'
+  | 'n'
+  | 'ne'
+  | 'e'
+  | 'se'
+  | 's'
+  | 'sw'
+  | 'w'
+  | 'rot'
+  | 'optic-focus'
+  | 'pulley-cord1'
+  | 'pulley-cord2'
+  | 'ground-start'
+  | 'ground-end'
+  | 'linear-start'
+  | 'linear-end'
+  | 'plane-orbit';
 
-export const HANDLE_DIRS: Record<Exclude<HandleId, 'rot'>, [number, number]> = {
+export type ResizeHandleId = Exclude<
+  HandleId,
+  | 'rot'
+  | 'optic-focus'
+  | 'pulley-cord1'
+  | 'pulley-cord2'
+  | 'ground-start'
+  | 'ground-end'
+  | 'linear-start'
+  | 'linear-end'
+  | 'plane-orbit'
+>;
+
+export const HANDLE_DIRS: Record<ResizeHandleId, [number, number]> = {
   nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0],
 };
 
@@ -18,8 +61,12 @@ const MIN_SIZE = 6;
 
 type Gesture =
   | { kind: 'move'; start: Point; originals: Map<string, BoardElement>; box: Box; targets: Box[]; moved: boolean; duplicated?: boolean }
-  | { kind: 'resize'; handle: Exclude<HandleId, 'rot'>; originals: Map<string, BoardElement>; box: Box; single: BoardElement | null; changed: boolean }
+  | { kind: 'resize'; handle: ResizeHandleId; originals: Map<string, BoardElement>; box: Box; single: BoardElement | null; changed: boolean }
   | { kind: 'rotate'; c: Point; startAngle: number; originals: Map<string, BoardElement>; single: BoardElement | null; changed: boolean }
+  | { kind: 'optic-focus'; single: BoardElement; originals: Map<string, BoardElement>; changed: boolean }
+  | { kind: 'pulley-cord'; which: 'cord1' | 'cord2'; single: BoardElement; originals: Map<string, BoardElement>; changed: boolean }
+  | { kind: 'linear-endpoint'; which: 'start' | 'end'; single: BoardElement; originals: Map<string, BoardElement>; fixedPoint: Point; changed: boolean }
+  | { kind: 'plane-orbit'; single: BoardElement; originals: Map<string, BoardElement>; startPos: Point; startPitch: number; startYaw: number; changed: boolean }
   | { kind: 'marquee'; start: Point; base: string[] };
 
 let g: Gesture | null = null;
@@ -45,11 +92,116 @@ function ensureHistory(gest: { changed?: boolean; moved?: boolean }) {
   if ('moved' in gest) gest.moved = true;
 }
 
+function normalizePulleyBounds(elId: string) {
+  const s = useBoard.getState();
+  const el = selectPage(s).elements.find((e) => e.id === elId) as MechanicsElement | undefined;
+  if (!el || el.type !== 'mechanics' || el.mechanicsKind !== 'pulley') return;
+
+  const r = el.pulleyRadius || Math.min(el.w * 0.28, 28);
+  const wheel = el.wheelPos ?? { x: el.w / 2, y: Math.max(r + 6, el.h / 2 - 20) };
+  const cord1 = el.cord1 ?? { x: wheel.x - r, y: el.h - 10 };
+  const cord2 = el.cord2 ?? { x: wheel.x + r, y: el.h - 10 };
+
+  const minX = Math.min(wheel.x - r, cord1.x - 4, cord2.x - 4);
+  const maxX = Math.max(wheel.x + r, cord1.x + 4, cord2.x + 4);
+  const minY = Math.min(wheel.y - r, cord1.y - 4, cord2.y - 4);
+  const maxY = Math.max(wheel.y + r, cord1.y + 4, cord2.y + 4);
+  const pad = 8;
+
+  const dx = minX - pad;
+  const dy = minY - pad;
+  const newW = Math.max(40, maxX - minX + pad * 2);
+  const newH = Math.max(40, maxY - minY + pad * 2);
+
+  if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2 && Math.abs(newW - el.w) <= 3 && Math.abs(newH - el.h) <= 3) {
+    return;
+  }
+
+  const oldC = center(el);
+  const wheelGlobal = rotatePoint({ x: el.x + wheel.x, y: el.y + wheel.y }, oldC, el.rotation);
+
+  const newWheel = { x: Math.round(wheel.x - dx), y: Math.round(wheel.y - dy) };
+  const newCord1 = { x: Math.round(cord1.x - dx), y: Math.round(cord1.y - dy) };
+  const newCord2 = { x: Math.round(cord2.x - dx), y: Math.round(cord2.y - dy) };
+
+  const unrotWheel = rotatePoint(wheelGlobal, oldC, -el.rotation);
+  const newX = Math.round(unrotWheel.x - newWheel.x);
+  const newY = Math.round(unrotWheel.y - newWheel.y);
+
+  s.updateElements([el.id], {
+    x: newX,
+    y: newY,
+    w: Math.round(newW),
+    h: Math.round(newH),
+    wheelPos: newWheel,
+    cord1: newCord1,
+    cord2: newCord2,
+  } as Partial<MechanicsElement>);
+}
+
 function startTransform(handle: HandleId, p: Point) {
   const els = selectedElements();
   if (!els.length) return;
   const originals = new Map(els.map((e) => [e.id, structuredClone(e)]));
   const single = els.length === 1 ? els[0] : null;
+
+  if (handle === 'optic-focus') {
+    if (single) g = { kind: 'optic-focus', single, originals, changed: false };
+    return;
+  }
+  if (handle === 'pulley-cord1' || handle === 'pulley-cord2') {
+    if (single) {
+      g = {
+        kind: 'pulley-cord',
+        which: handle === 'pulley-cord1' ? 'cord1' : 'cord2',
+        single,
+        originals,
+        changed: false,
+      };
+    }
+    return;
+  }
+  if (
+    handle === 'linear-start' ||
+    handle === 'linear-end' ||
+    handle === 'ground-start' ||
+    handle === 'ground-end'
+  ) {
+    if (single) {
+      const cy = single.h / 2;
+      const c = center(single);
+      const startGlobal = rotatePoint({ x: single.x, y: single.y + cy }, c, single.rotation);
+      const endGlobal = rotatePoint({ x: single.x + single.w, y: single.y + cy }, c, single.rotation);
+      const isStart = handle === 'linear-start' || handle === 'ground-start';
+      const fixedPoint = isStart ? endGlobal : startGlobal;
+      g = {
+        kind: 'linear-endpoint',
+        which: isStart ? 'start' : 'end',
+        single,
+        originals,
+        fixedPoint,
+        changed: false,
+      };
+    }
+    return;
+  }
+
+  if (handle === 'plane-orbit') {
+    if (single && single.type === 'plane') {
+      const pl = single as PlaneElement;
+      g = {
+        kind: 'plane-orbit',
+        single,
+        originals,
+        startPos: p,
+        startPitch: pl.pitch ?? 25,
+        startYaw: pl.yaw ?? 35,
+        changed: false,
+      };
+    }
+    return;
+  }
+
   if (handle === 'rot') {
     const c = single ? center(single) : center(unionBoxes(els.map(aabb))!);
     g = { kind: 'rotate', c, startAngle: Math.atan2(p.y - c.y, p.x - c.x), originals, single, changed: false };
@@ -75,7 +227,7 @@ function startMove(p: Point) {
 
 /* --------------------------------- Resize ---------------------------------- */
 
-function resizeSingle(el: BoardElement, handle: Exclude<HandleId, 'rot'>, p: Point, e: PointerEvent): any {
+function resizeSingle(el: BoardElement, handle: ResizeHandleId, p: Point, e: PointerEvent): any {
   const [hx, hy] = HANDLE_DIRS[handle];
   const c = center(el);
   const local = rotatePoint(p, c, -el.rotation);
@@ -117,6 +269,33 @@ function resizeSingle(el: BoardElement, handle: Exclude<HandleId, 'rot'>, p: Poi
       cpIn: n.cpIn ? { x: +(n.cpIn.x * sx).toFixed(2), y: +(n.cpIn.y * sy).toFixed(2) } : undefined,
       cpOut: n.cpOut ? { x: +(n.cpOut.x * sx).toFixed(2), y: +(n.cpOut.y * sy).toFixed(2) } : undefined,
     }));
+  } else if (el.type === 'circuit' && (el as CircuitElement).nodes) {
+    const circ = el as CircuitElement;
+    const sx = el.w > 0 ? w / el.w : 1;
+    const sy = el.h > 0 ? h / el.h : 1;
+    patch.nodes = circ.nodes!.map((n) => ({
+      x: +(n.x * sx).toFixed(2),
+      y: +(n.y * sy).toFixed(2),
+      cpIn: n.cpIn ? { x: +(n.cpIn.x * sx).toFixed(2), y: +(n.cpIn.y * sy).toFixed(2) } : undefined,
+      cpOut: n.cpOut ? { x: +(n.cpOut.x * sx).toFixed(2), y: +(n.cpOut.y * sy).toFixed(2) } : undefined,
+    }));
+  } else if (el.type === 'mechanics' && (el as MechanicsElement).mechanicsKind === 'pulley') {
+    const mech = el as MechanicsElement;
+    const sx = el.w > 0 ? w / el.w : 1;
+    const sy = el.h > 0 ? h / el.h : 1;
+    const sAvg = (sx + sy) / 2;
+    if (mech.wheelPos) {
+      patch.wheelPos = { x: +(mech.wheelPos.x * sx).toFixed(1), y: +(mech.wheelPos.y * sy).toFixed(1) };
+    }
+    if (mech.cord1) {
+      patch.cord1 = { x: +(mech.cord1.x * sx).toFixed(1), y: +(mech.cord1.y * sy).toFixed(1) };
+    }
+    if (mech.cord2) {
+      patch.cord2 = { x: +(mech.cord2.x * sx).toFixed(1), y: +(mech.cord2.y * sy).toFixed(1) };
+    }
+    if (mech.pulleyRadius) {
+      patch.pulleyRadius = Math.max(12, Math.round(mech.pulleyRadius * sAvg));
+    }
   } else if (el.type === 'polygon') {
     const poly = el as PolygonElement;
     const sx = el.w > 0 ? w / el.w : 1;
@@ -300,6 +479,78 @@ export const selectTool: ToolHandler = {
       return;
     }
 
+    if (g.kind === 'optic-focus') {
+      ensureHistory(g);
+      const opt = g.single as OpticElement;
+      const c = center(opt);
+      const local = rotatePoint(p, c, -opt.rotation);
+      const lx = local.x - opt.x;
+      const cx = opt.w / 2;
+      let newF = opt.focalLength;
+      if (opt.opticKind === 'mirror-concave') {
+        const curveAmp = Math.min(opt.w * 0.14, 28);
+        const vx = cx + curveAmp;
+        newF = Math.round(Math.max(20, Math.min(opt.w * 0.45, vx - lx)));
+      } else if (opt.opticKind === 'mirror-convex') {
+        const curveAmp = Math.min(opt.w * 0.14, 28);
+        const vx = cx - curveAmp;
+        newF = Math.round(Math.max(20, Math.min(opt.w * 0.45, lx - vx)));
+      } else {
+        newF = Math.round(Math.max(20, Math.min(opt.w * 0.45, Math.abs(lx - cx))));
+      }
+      s.updateElements([opt.id], { focalLength: newF });
+      return;
+    }
+
+    if (g.kind === 'linear-endpoint') {
+      ensureHistory(g);
+      const pageEls = selectPage(s).elements;
+      let targetP = p;
+      if (g.single.type === 'circuit') {
+        const snapTargets = getCircuitSnapPoints(pageEls, new Set([g.single.id]));
+        const snap = findSnapPoint(p, snapTargets, 18 / ctx.zoom());
+        if (snap) targetP = snap.point;
+      } else {
+        const snapTargets = getMechanicsSnapPoints(pageEls, new Set([g.single.id]));
+        const snap = findSnapPoint(p, snapTargets, 18 / ctx.zoom());
+        if (snap) targetP = snap.point;
+      }
+
+      const geom = g.which === 'end'
+        ? linearGeometry(g.fixedPoint, targetP, g.single.h, e.shiftKey)
+        : linearGeometry(targetP, g.fixedPoint, g.single.h, e.shiftKey);
+      s.updateElements([g.single.id], geom);
+      return;
+    }
+
+    if (g.kind === 'plane-orbit') {
+      ensureHistory(g);
+      const dx = p.x - g.startPos.x;
+      const dy = p.y - g.startPos.y;
+      const newYaw = normalizeAngle(Math.round(g.startYaw + dx * 0.75));
+      const newPitch = Math.max(5, Math.min(85, Math.round(g.startPitch - dy * 0.5)));
+      s.updateElements([g.single.id], { yaw: newYaw, pitch: newPitch });
+      return;
+    }
+
+    if (g.kind === 'pulley-cord') {
+      ensureHistory(g);
+      const pageEls = selectPage(s).elements;
+      const snapTargets = getMechanicsSnapPoints(pageEls, new Set([g.single.id]));
+      const snap = findSnapPoint(p, snapTargets, 16 / ctx.zoom());
+      const targetP = snap ? snap.point : p;
+
+      const mech = g.single as MechanicsElement;
+      const c = center(mech);
+      const local = rotatePoint(targetP, c, -mech.rotation);
+      const lx = local.x - mech.x;
+      const ly = local.y - mech.y;
+      s.updateElements([mech.id], {
+        [g.which]: { x: Math.round(lx), y: Math.round(ly) },
+      } as Partial<MechanicsElement>);
+      return;
+    }
+
     if (g.kind === 'marquee') {
       const box = {
         x: Math.min(g.start.x, p.x),
@@ -315,6 +566,9 @@ export const selectTool: ToolHandler = {
 
   onUp() {
     const s = useBoard.getState();
+    if (g && g.kind === 'pulley-cord') {
+      normalizePulleyBounds(g.single.id);
+    }
     g = null;
     s.setGuides([]);
     if (s.draft) s.setDraft(null);

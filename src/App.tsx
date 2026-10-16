@@ -11,11 +11,11 @@ import { EmbedModal } from './components/EmbedModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { Calculator } from './components/Calculator';
 import { PeriodicTableModal } from './components/chemistry/PeriodicTableModal';
-import { AtomModelModal } from './components/chemistry/AtomModelModal';
 import { ReactionsModal } from './components/chemistry/ReactionsModal';
 import { GlasswareModal } from './components/chemistry/GlasswareModal';
 import { boardApi } from './canvas/insert';
-import { finishActiveBezier, cancelActiveBezier } from './tools/bezier';
+import { finishActiveBezier, cancelActiveBezier, undoLastBezierNode } from './tools/bezier';
+import { finishActiveWire, cancelActiveWire, undoLastWireNode } from './tools/physics';
 
 export function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -53,6 +53,13 @@ export function App() {
           if (e.shiftKey) {
             redo();
           } else {
+            const s = useBoard.getState();
+            if (s.tool === 'bezier' && undoLastBezierNode()) {
+              return;
+            }
+            if (s.tool === 'circuit' && s.circuitKind === 'wire' && undoLastWireNode()) {
+              return;
+            }
             undo();
           }
           return;
@@ -82,12 +89,17 @@ export function App() {
       // If user is typing in a text field, do not hijack single letter shortcuts
       if (isInput || editingId) return;
 
-      // Enter key: edit selected text OR finish active bezier
+      // Enter key: edit selected text OR finish active bezier / wire
       if (e.key === 'Enter') {
         const s = useBoard.getState();
         if (s.tool === 'bezier') {
           e.preventDefault();
           finishActiveBezier();
+          return;
+        }
+        if (s.tool === 'circuit' && s.circuitKind === 'wire') {
+          e.preventDefault();
+          finishActiveWire();
           return;
         }
         if (selectedIds.length === 1) {
@@ -101,12 +113,17 @@ export function App() {
         }
       }
 
-      // Escape key: cancel bezier OR exit vertex editing OR clear selection
+      // Escape key: cancel bezier / wire OR exit vertex editing OR clear selection
       if (e.key === 'Escape') {
         const s = useBoard.getState();
         if (s.tool === 'bezier') {
           e.preventDefault();
           cancelActiveBezier();
+          return;
+        }
+        if (s.tool === 'circuit' && s.circuitKind === 'wire') {
+          e.preventDefault();
+          cancelActiveWire();
           return;
         }
         if (s.vertexEditId) {
@@ -121,11 +138,22 @@ export function App() {
         }
       }
 
-      // Delete elements
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length > 0) {
-        e.preventDefault();
-        deleteElements(selectedIds);
-        return;
+      // Delete elements or undo last node on bezier/wire
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const s = useBoard.getState();
+        if (s.tool === 'bezier' && undoLastBezierNode()) {
+          e.preventDefault();
+          return;
+        }
+        if (s.tool === 'circuit' && s.circuitKind === 'wire' && undoLastWireNode()) {
+          e.preventDefault();
+          return;
+        }
+        if (selectedIds.length > 0) {
+          e.preventDefault();
+          deleteElements(selectedIds);
+          return;
+        }
       }
 
       // Tool shortcuts
@@ -218,10 +246,6 @@ export function App() {
       {/* Chemistry Modals */}
       <PeriodicTableModal
         isOpen={dialog === 'periodic-table'}
-        onClose={() => setDialog(null)}
-      />
-      <AtomModelModal
-        isOpen={dialog === 'atom-model'}
         onClose={() => setDialog(null)}
       />
       <ReactionsModal

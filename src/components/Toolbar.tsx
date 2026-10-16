@@ -50,9 +50,53 @@ import {
   Waves,
 } from 'lucide-react';
 import { useBoard } from '../store/board';
-import type { CircuitKind, MechanicsKind, OpticKind, ShapeKind, SolidKind } from '../model/types';
+import type { CircuitKind, MechanicsKind, OpticKind, PlaneKind, ShapeKind, SolidKind } from '../model/types';
 import { SOLID_KINDS } from '../model/defaults';
 import { pickImageFile, boardApi } from '../canvas/insert';
+
+export function AxisXYIcon({ size = 18, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M4 20h16M17 17l3 3-3 3" />
+      <path d="M4 20V4M1 7l3-3 3 3" />
+    </svg>
+  );
+}
+
+export function AxisXYZIcon({ size = 18, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M12 12V3M10 5l2-2 2 2" />
+      <path d="M12 12L4 18M4 15.5l0 2.5 2.5 0" />
+      <path d="M12 12l8 6M20 15.5l0 2.5-2.5 0" />
+    </svg>
+  );
+}
+
+const PLANE_ITEMS: { id: PlaneKind; label: string; icon: any }[] = [
+  { id: 'xy', label: 'Plano Cartesiano 2D (XY)', icon: AxisXYIcon },
+  { id: 'xyz', label: 'Plano Cartesiano 3D (XYZ)', icon: AxisXYZIcon },
+];
 
 const CIRCUIT_ITEMS: { id: CircuitKind; label: string; icon: any }[] = [
   { id: 'resistor', label: 'Resistor (Ω)', icon: Activity },
@@ -143,6 +187,7 @@ export function Toolbar() {
   const circuitKind = useBoard((s) => s.circuitKind);
   const opticKind = useBoard((s) => s.opticKind);
   const mechanicsKind = useBoard((s) => s.mechanicsKind);
+  const planeKind = useBoard((s) => s.planeKind);
 
   const setTool = useBoard((s) => s.setTool);
   const setShapeKind = useBoard((s) => s.setShapeKind);
@@ -150,6 +195,7 @@ export function Toolbar() {
   const setCircuitKind = useBoard((s) => s.setCircuitKind);
   const setOpticKind = useBoard((s) => s.setOpticKind);
   const setMechanicsKind = useBoard((s) => s.setMechanicsKind);
+  const setPlaneKind = useBoard((s) => s.setPlaneKind);
   const setDialog = useBoard((s) => s.setDialog);
 
   const instruments = useBoard((s) => s.instruments);
@@ -162,6 +208,7 @@ export function Toolbar() {
   const [geoMenuOpen, setGeoMenuOpen] = useState(false);
   const [geoTab, setGeoTab] = useState<'2d' | '3d'>('2d');
   const [instMenuOpen, setInstMenuOpen] = useState(false);
+  const [planeMenuOpen, setPlaneMenuOpen] = useState(false);
   const [circuitMenuOpen, setCircuitMenuOpen] = useState(false);
   const [opticMenuOpen, setOpticMenuOpen] = useState(false);
   const [mechanicsMenuOpen, setMechanicsMenuOpen] = useState(false);
@@ -169,6 +216,7 @@ export function Toolbar() {
   const selectMenuRef = useRef<HTMLDivElement>(null);
   const geoMenuRef = useRef<HTMLDivElement>(null);
   const instMenuRef = useRef<HTMLDivElement>(null);
+  const planeMenuRef = useRef<HTMLDivElement>(null);
   const circuitMenuRef = useRef<HTMLDivElement>(null);
   const opticMenuRef = useRef<HTMLDivElement>(null);
   const mechanicsMenuRef = useRef<HTMLDivElement>(null);
@@ -198,6 +246,9 @@ export function Toolbar() {
       }
       if (instMenuRef.current && !instMenuRef.current.contains(e.target as Node)) {
         setInstMenuOpen(false);
+      }
+      if (planeMenuRef.current && !planeMenuRef.current.contains(e.target as Node)) {
+        setPlaneMenuOpen(false);
       }
       if (circuitMenuRef.current && !circuitMenuRef.current.contains(e.target as Node)) {
         setCircuitMenuOpen(false);
@@ -457,9 +508,9 @@ export function Toolbar() {
             {/* Modelo Atômico */}
             <button
               type="button"
-              className={`tool-btn chem-tool-btn ${dialog === 'atom-model' ? 'active' : ''}`}
-              onClick={() => setDialog(dialog === 'atom-model' ? null : 'atom-model')}
-              title="Simulador de Modelos Atômicos (Bohr)"
+              className={`tool-btn chem-tool-btn ${currentTool === 'atom' ? 'active' : ''}`}
+              onClick={() => setTool('atom')}
+              title="Modelo Atômico de Bohr (Prótons, Nêutrons e Elétrons)"
               aria-label="Modelo Atômico"
             >
               <Atom size={20} />
@@ -756,6 +807,64 @@ export function Toolbar() {
                         </button>
                       )}
                     </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Planos Cartesianos (XY 2D & XYZ 3D) */}
+            <div className="shape-tool-wrapper" ref={planeMenuRef}>
+              <button
+                type="button"
+                className={`tool-btn shape-trigger ${currentTool === 'plane' ? 'active' : ''}`}
+                onClick={() => {
+                  if (currentTool === 'plane') {
+                    setPlaneMenuOpen(!planeMenuOpen);
+                  } else {
+                    setTool('plane');
+                  }
+                }}
+                title="Planos Cartesianos (2D XY e 3D XYZ)"
+                aria-label="Planos Cartesianos"
+              >
+                {planeKind === 'xyz' ? <AxisXYZIcon size={20} /> : <AxisXYIcon size={20} />}
+                <ChevronUp size={12} className={`shape-chevron ${planeMenuOpen ? 'open' : ''}`} />
+              </button>
+
+              {planeMenuOpen && (
+                <div className="shape-dropdown" role="menu" style={{ minWidth: '240px' }}>
+                  <div style={{ padding: '6px 8px 4px', fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+                    Sistemas de Coordenadas
+                  </div>
+                  <div className="shape-dropdown-grid" style={{ gridTemplateColumns: 'repeat(1, 1fr)', gap: '6px' }}>
+                    {PLANE_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isSelected = currentTool === 'plane' && planeKind === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData(
+                              'application/smartboard-plane',
+                              JSON.stringify({ category: 'plane', kind: item.id })
+                            );
+                          }}
+                          className={`shape-opt-btn ${isSelected ? 'active' : ''}`}
+                          style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '8px 12px', gap: '10px' }}
+                          onClick={() => {
+                            setPlaneKind(item.id);
+                            setTool('plane');
+                            setPlaneMenuOpen(false);
+                          }}
+                          title={item.label}
+                        >
+                          <Icon size={18} />
+                          <span className="shape-opt-label">{item.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -28,11 +28,13 @@ import {
 import { useBoard, selectPage, type ElementPatch } from '../store/board';
 import { INK_COLORS, FILL_COLORS, HIGHLIGHT_COLORS, SOLID_KINDS } from '../model/defaults';
 import type {
+  AtomElement,
   BezierElement,
   CircuitElement,
   DashStyle,
   MechanicsElement,
   OpticElement,
+  PlaneElement,
   PolygonElement,
   ShapeElement,
   SolidElement,
@@ -42,11 +44,12 @@ import type {
 } from '../model/types';
 import { ELEMENT_DEFS } from '../elements/registry';
 import { generateRegularPolygon, normalizeElementBounds } from '../lib/curves';
+import { ELEMENTS, getElementByZ } from './chemistry/elementsData';
 
 const STROKE_WIDTHS = [2, 4, 8, 14, 20];
 const FONT_SIZES = [16, 20, 24, 32, 44, 60];
 
-type OpenMenuId = 'stroke' | 'fill' | 'text' | 'solidKind' | 'solidSides' | 'callout' | null;
+type OpenMenuId = 'stroke' | 'fill' | 'text' | 'solidKind' | 'solidSides' | 'callout' | 'atomParticles' | 'atomVisual' | 'planePerspective' | null;
 
 const CALLOUT_OPTIONS = [
   { id: 'NOTE', label: 'Nota', color: '#3b82f6' },
@@ -123,6 +126,8 @@ export function PropertiesBar() {
   const circuitEl = single?.type === 'circuit' ? (single as CircuitElement) : null;
   const opticEl = single?.type === 'optic' ? (single as OpticElement) : null;
   const mechanicsEl = single?.type === 'mechanics' ? (single as MechanicsElement) : null;
+  const atomEl = single?.type === 'atom' ? (single as AtomElement) : null;
+  const planeEl = single?.type === 'plane' ? (single as PlaneElement) : null;
 
   const currentSides = polyEl ? polyEl.sides : polygonSides;
   const currentSolidKind = solidEl ? solidEl.solidKind : solidKind;
@@ -582,33 +587,77 @@ export function PropertiesBar() {
               circuitEl.circuitKind === 'battery' ||
               circuitEl.circuitKind === 'capacitor' ||
               circuitEl.circuitKind === 'bulb') && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Valor:</span>
-                <input
-                  type="text"
-                  value={circuitEl.value || ''}
-                  placeholder={
-                    circuitEl.circuitKind === 'resistor'
-                      ? 'ex: 10 Ω'
-                      : circuitEl.circuitKind === 'battery'
-                      ? 'ex: 12 V'
-                      : circuitEl.circuitKind === 'capacitor'
-                      ? 'ex: 100 µF'
-                      : 'ex: 60 W'
-                  }
-                  onChange={(e) => updateElements([circuitEl.id], { value: e.target.value })}
-                  style={{
-                    width: '85px',
-                    padding: '3px 6px',
-                    fontSize: '12px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    background: '#ffffff',
-                    color: '#1e293b',
-                  }}
-                />
-              </div>
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Valor:</span>
+                  <input
+                    type="text"
+                    value={circuitEl.value || ''}
+                    placeholder={
+                      circuitEl.circuitKind === 'resistor'
+                        ? 'ex: 10 Ω'
+                        : circuitEl.circuitKind === 'battery'
+                        ? 'ex: 12 V'
+                        : circuitEl.circuitKind === 'capacitor'
+                        ? 'ex: 100 µF'
+                        : 'ex: 60 W'
+                    }
+                    onChange={(e) => updateElements([circuitEl.id], { value: e.target.value })}
+                    style={{
+                      width: '85px',
+                      padding: '3px 6px',
+                      fontSize: '12px',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#1e293b',
+                    }}
+                  />
+                </div>
+                {/* Font Size for value label */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Texto:</span>
+                  <div style={{ display: 'flex', gap: '2px' }}>
+                    {[10, 13, 16, 20].map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`size-btn ${(circuitEl.fontSize || 13) === sz ? 'active' : ''}`}
+                        onClick={() => updateElements([circuitEl.id], { fontSize: sz })}
+                        style={{ padding: '2px 6px', minWidth: '24px' }}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
+
+            {/* Height adjustment */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Altura:</span>
+              <input
+                type="number"
+                min="16"
+                max="120"
+                value={Math.round(circuitEl.componentHeight || circuitEl.h || 32)}
+                onChange={(e) => {
+                  const val = Math.max(16, Math.min(120, Number(e.target.value)));
+                  updateElements([circuitEl.id], { h: val, componentHeight: val });
+                }}
+                style={{
+                  width: '50px',
+                  padding: '3px 6px',
+                  fontSize: '12px',
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#1e293b',
+                }}
+              />
+              <span style={{ fontSize: '11px', color: '#94a3b8' }}>px</span>
+            </div>
 
             {/* Switch open/close toggle */}
             {circuitEl.circuitKind === 'switch' && (
@@ -667,39 +716,34 @@ export function PropertiesBar() {
             >
               <span>Pontos (F, C, V)</span>
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b' }}>
-              <span>Foco:</span>
-              <input
-                type="number"
-                min="20"
-                max="300"
-                value={opticEl.focalLength || 75}
-                onChange={(e) => updateElements([opticEl.id], { focalLength: Math.max(20, Number(e.target.value)) })}
-                style={{
-                  width: '56px',
-                  padding: '3px 6px',
-                  fontSize: '12px',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#1e293b',
-                }}
-              />
-              <span>px</span>
+            {/* Font size for optic labels */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Texto:</span>
+              <div style={{ display: 'flex', gap: '2px' }}>
+                {[10, 12, 14, 16, 20].map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    className={`size-btn ${(opticEl.fontSize || 12) === sz ? 'active' : ''}`}
+                    onClick={() => updateElements([opticEl.id], { fontSize: sz })}
+                    style={{ padding: '2px 6px', minWidth: '24px' }}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-
-        {/* Mechanics Element Controls */}
-        {mechanicsEl && (
-          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {mechanicsEl.mechanicsKind === 'ground' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Apoio:</span>
-                <select
-                  value={mechanicsEl.hatchSide || 'bottom'}
-                  onChange={(e) => updateElements([mechanicsEl.id], { hatchSide: e.target.value as any })}
+            {opticEl.opticKind !== 'mirror-plane' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b' }}>
+                <span>Foco:</span>
+                <input
+                  type="number"
+                  min="20"
+                  max="300"
+                  value={opticEl.focalLength || 75}
+                  onChange={(e) => updateElements([opticEl.id], { focalLength: Math.max(20, Number(e.target.value)) })}
                   style={{
+                    width: '56px',
                     padding: '3px 6px',
                     fontSize: '12px',
                     borderRadius: '6px',
@@ -707,13 +751,43 @@ export function PropertiesBar() {
                     background: '#ffffff',
                     color: '#1e293b',
                   }}
-                >
-                  <option value="bottom">Chão (Abaixo)</option>
-                  <option value="top">Teto (Acima)</option>
-                  <option value="left">Parede (Esquerda)</option>
-                  <option value="right">Parede (Direita)</option>
-                </select>
+                />
+                <span>px</span>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Mechanics Element Controls */}
+        {mechanicsEl && (
+          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {mechanicsEl.mechanicsKind === 'ground' && (
+              <>
+                <button
+                  type="button"
+                  className={`prop-pill-btn ${mechanicsEl.hatchFlip ? 'active' : ''}`}
+                  onClick={() => updateElements([mechanicsEl.id], { hatchFlip: !mechanicsEl.hatchFlip })}
+                  title="Inverter lado dos traçados"
+                >
+                  <span>Inverter Lado (Flip)</span>
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b' }}>
+                  <span style={{ fontWeight: 600 }}>Traços:</span>
+                  <div style={{ display: 'flex', gap: '2px' }}>
+                    {[6, 10, 14, 20].map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`size-btn ${(mechanicsEl.hatchLength || 10) === sz ? 'active' : ''}`}
+                        onClick={() => updateElements([mechanicsEl.id], { hatchLength: sz })}
+                        style={{ padding: '2px 6px', minWidth: '24px' }}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
 
             {mechanicsEl.mechanicsKind === 'spring' && (
@@ -740,7 +814,7 @@ export function PropertiesBar() {
 
             {mechanicsEl.mechanicsKind === 'pulley' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#64748b' }}>
-                <span>Raio:</span>
+                <span>Raio da Polia:</span>
                 <input
                   type="number"
                   min="14"
@@ -759,6 +833,391 @@ export function PropertiesBar() {
                 />
                 <span>px</span>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Atom Element Controls (Streamlined with Dropdowns) */}
+        {atomEl && (
+          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {/* 1. Element Picker */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Elemento:</span>
+              <select
+                value={atomEl.protons || 6}
+                onChange={(e) => {
+                  const z = Number(e.target.value);
+                  const elData = getElementByZ(z);
+                  if (elData) {
+                    const n = Math.max(0, Math.round(elData.mass) - z);
+                    updateElements([atomEl.id], {
+                      protons: z,
+                      electrons: z,
+                      neutrons: n,
+                      symbol: elData.symbol,
+                      elementName: elData.name,
+                    });
+                  }
+                }}
+                style={{
+                  padding: '4px 8px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#1e293b',
+                  maxWidth: '125px',
+                }}
+              >
+                {ELEMENTS.map((el) => (
+                  <option key={el.z} value={el.z}>
+                    {el.z}. {el.symbol} — {el.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 2. Particles Dropdown (Protons, Neutrons, Electrons) */}
+            <div className="prop-dropdown-wrapper" style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className={`prop-dropdown-btn ${openMenu === 'atomParticles' ? 'active' : ''}`}
+                onClick={() => setOpenMenu(openMenu === 'atomParticles' ? null : 'atomParticles')}
+                title="Ajustar prótons, nêutrons e elétrons"
+                style={{ padding: '4px 8px', gap: '4px' }}
+              >
+                <span style={{ fontSize: '12px', fontWeight: 600 }}>
+                  Partículas: <span style={{ color: '#dc2626' }}>{atomEl.protons}p</span> / <span style={{ color: '#64748b' }}>{atomEl.neutrons}n</span> / <span style={{ color: '#0284c7' }}>{atomEl.electrons}e</span>
+                </span>
+                <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'atomParticles' ? 'open' : ''}`} />
+              </button>
+              {openMenu === 'atomParticles' && (
+                <div
+                  className="prop-popover-menu"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    left: 0,
+                    zIndex: 60,
+                    padding: '10px 12px',
+                    background: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    minWidth: '180px',
+                  }}
+                >
+                  {/* Protons */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '12px', color: '#dc2626', fontWeight: 700 }}>Prótons (p⁺):</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="118"
+                      value={atomEl.protons || 1}
+                      onChange={(e) => {
+                        const val = Math.max(1, Math.min(118, Number(e.target.value)));
+                        const elData = getElementByZ(val);
+                        updateElements([atomEl.id], {
+                          protons: val,
+                          symbol: elData?.symbol || atomEl.symbol,
+                          elementName: elData?.name || atomEl.elementName,
+                        });
+                      }}
+                      style={{
+                        width: '54px',
+                        padding: '3px 6px',
+                        fontSize: '12px',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                      }}
+                    />
+                  </div>
+
+                  {/* Neutrons */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 700 }}>Nêutrons (n⁰):</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="200"
+                      value={atomEl.neutrons ?? 0}
+                      onChange={(e) => {
+                        const val = Math.max(0, Math.min(200, Number(e.target.value)));
+                        updateElements([atomEl.id], { neutrons: val });
+                      }}
+                      style={{
+                        width: '54px',
+                        padding: '3px 6px',
+                        fontSize: '12px',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                      }}
+                    />
+                  </div>
+
+                  {/* Electrons */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '12px', color: '#0284c7', fontWeight: 700 }}>Elétrons (e⁻):</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="118"
+                      value={atomEl.electrons ?? 0}
+                      onChange={(e) => {
+                        const val = Math.max(0, Math.min(118, Number(e.target.value)));
+                        updateElements([atomEl.id], { electrons: val });
+                      }}
+                      style={{
+                        width: '54px',
+                        padding: '3px 6px',
+                        fontSize: '12px',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Appearance & Sizes Dropdown (Partículas, Textos, Camadas) */}
+            <div className="prop-dropdown-wrapper" style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className={`prop-dropdown-btn ${openMenu === 'atomVisual' ? 'active' : ''}`}
+                onClick={() => setOpenMenu(openMenu === 'atomVisual' ? null : 'atomVisual')}
+                title="Ajustar tamanhos e visualização do átomo"
+                style={{ padding: '4px 8px', gap: '4px' }}
+              >
+                <span style={{ fontSize: '12px', fontWeight: 600 }}>Tamanhos & Camadas</span>
+                <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'atomVisual' ? 'open' : ''}`} />
+              </button>
+              {openMenu === 'atomVisual' && (
+                <div
+                  className="prop-popover-menu"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    left: 0,
+                    zIndex: 60,
+                    padding: '10px 12px',
+                    background: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    minWidth: '220px',
+                  }}
+                >
+                  {/* Particle Size */}
+                  <div>
+                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px' }}>
+                      Tamanho das Partículas:
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {[
+                        { label: 'P (3px)', val: 3 },
+                        { label: 'M (5px)', val: 5 },
+                        { label: 'G (7px)', val: 7 },
+                        { label: 'GG (9px)', val: 9 },
+                      ].map((p) => (
+                        <button
+                          key={p.val}
+                          type="button"
+                          className={`size-btn ${(atomEl.particleSize || 5) === p.val ? 'active' : ''}`}
+                          onClick={() => updateElements([atomEl.id], { particleSize: p.val })}
+                          style={{ padding: '2px 6px', fontSize: '11px' }}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Text Size */}
+                  <div>
+                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px' }}>
+                      Tamanho dos Textos:
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {[10, 12, 14, 18].map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          className={`size-btn ${(atomEl.fontSize || 12) === sz ? 'active' : ''}`}
+                          onClick={() => updateElements([atomEl.id], { fontSize: sz })}
+                          style={{ padding: '2px 8px', minWidth: '28px' }}
+                        >
+                          {sz}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Show Shells Toggle */}
+                  <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '8px' }}>
+                    <button
+                      type="button"
+                      className={`prop-pill-btn ${atomEl.showLabels !== false ? 'active' : ''}`}
+                      onClick={() => updateElements([atomEl.id], { showLabels: atomEl.showLabels === false })}
+                      style={{ width: '100%', justifyContent: 'center' }}
+                    >
+                      <span>{atomEl.showLabels !== false ? '✓ Camadas (K, L...) Visíveis' : 'Ocultar Camadas'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Plane Element Controls (Plano XY & XYZ) */}
+        {planeEl && (
+          <div className="prop-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {/* Grid Step / Espaçamento dos valores */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Espaçamento:</span>
+              <div style={{ display: 'flex', gap: '3px' }}>
+                {[25, 40, 50, 60].map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    className={`size-btn ${(planeEl.gridStep || 40) === step ? 'active' : ''}`}
+                    onClick={() => updateElements([planeEl.id], { gridStep: step })}
+                    style={{ padding: '2px 6px', fontSize: '11px' }}
+                  >
+                    {step}px
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="prop-divider" />
+
+            {/* Toggle Números */}
+            <button
+              type="button"
+              className={`prop-pill-btn ${planeEl.showNumbers !== false ? 'active' : ''}`}
+              onClick={() => updateElements([planeEl.id], { showNumbers: planeEl.showNumbers === false })}
+              title="Ativar ou desativar números nos eixos"
+            >
+              <span>{planeEl.showNumbers !== false ? '✓ Com Números' : 'Sem Números'}</span>
+            </button>
+
+            {/* Toggle Grade de fundo */}
+            <button
+              type="button"
+              className={`prop-pill-btn ${planeEl.showGrid !== false ? 'active' : ''}`}
+              onClick={() => updateElements([planeEl.id], { showGrid: planeEl.showGrid === false })}
+              title="Ativar ou desativar linhas de grade"
+            >
+              <span>{planeEl.showGrid !== false ? '✓ Com Grade' : 'Apenas Eixos'}</span>
+            </button>
+
+            {/* 3D Perspective Controls if planeKind === 'xyz' */}
+            {planeEl.planeKind === 'xyz' && (
+              <>
+                <div className="prop-divider" />
+                <div className="prop-dropdown-wrapper" style={{ position: 'relative' }}>
+                  <button
+                    type="button"
+                    className={`prop-dropdown-btn ${openMenu === 'planePerspective' ? 'active' : ''}`}
+                    onClick={() => setOpenMenu(openMenu === 'planePerspective' ? null : 'planePerspective')}
+                    title="Ajustar perspectiva 3D (Giro / Inclinação)"
+                    style={{ padding: '4px 8px', gap: '4px' }}
+                  >
+                    <span style={{ fontSize: '12px', fontWeight: 600 }}>
+                      Perspectiva: {planeEl.yaw ?? 35}° / {planeEl.pitch ?? 25}°
+                    </span>
+                    <ChevronDown size={12} className={`prop-dropdown-chevron ${openMenu === 'planePerspective' ? 'open' : ''}`} />
+                  </button>
+
+                  {openMenu === 'planePerspective' && (
+                    <div
+                      className="prop-popover-menu"
+                      style={{
+                        position: 'absolute',
+                        top: 'calc(100% + 4px)',
+                        left: 0,
+                        zIndex: 60,
+                        padding: '10px 12px',
+                        background: '#ffffff',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '8px',
+                        boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                        minWidth: '220px',
+                      }}
+                    >
+                      {/* Presets */}
+                      <div>
+                        <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px' }}>
+                          Predefinições de Vista:
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px' }}>
+                          {[
+                            { label: 'Isométrica', yaw: 35, pitch: 25 },
+                            { label: 'Frontal', yaw: 0, pitch: 15 },
+                            { label: 'Diagonal', yaw: 45, pitch: 35 },
+                            { label: 'Topo', yaw: 45, pitch: 60 },
+                          ].map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              className="size-btn"
+                              onClick={() => updateElements([planeEl.id], { yaw: preset.yaw, pitch: preset.pitch })}
+                              style={{ padding: '3px 6px', fontSize: '11px', justifyContent: 'center' }}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Yaw (Giro horizontal) */}
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+                          <span>Giro (Azimute):</span>
+                          <span>{planeEl.yaw ?? 35}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="-180"
+                          max="180"
+                          value={planeEl.yaw ?? 35}
+                          onChange={(e) => updateElements([planeEl.id], { yaw: Number(e.target.value) })}
+                          style={{ width: '100%', accentColor: '#2563eb' }}
+                        />
+                      </div>
+
+                      {/* Pitch (Inclinação vertical) */}
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+                          <span>Inclinação (Elevação):</span>
+                          <span>{planeEl.pitch ?? 25}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="5"
+                          max="85"
+                          value={planeEl.pitch ?? 25}
+                          onChange={(e) => updateElements([planeEl.id], { pitch: Number(e.target.value) })}
+                          style={{ width: '100%', accentColor: '#2563eb' }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}

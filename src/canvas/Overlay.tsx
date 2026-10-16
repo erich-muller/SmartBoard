@@ -4,9 +4,12 @@ import { useBoard, selectPage } from '../store/board';
 import { aabb, unionBoxes } from '../model/geometry';
 import { freehandPath } from '../lib/freehand';
 import { bezierNodesToPath, normalizeElementBounds } from '../lib/curves';
-import type { BezierElement, BoardElement, Point, PolygonElement } from '../model/types';
+import type { BezierElement, BezierNode, BoardElement, CircuitElement, PlaneElement, Point, PolygonElement } from '../model/types';
 import type { HandleId } from '../tools/select';
 import { ElementView } from '../elements/ElementView';
+import { getOpticFocusX } from '../elements/PhysicsViews';
+import { finishActiveBezier, undoLastBezierNode } from '../tools/bezier';
+import { finishActiveWire, undoLastWireNode } from '../tools/physics';
 
 const ALL_HANDLES: HandleId[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
@@ -15,6 +18,12 @@ function handlesFor(els: BoardElement[]): HandleId[] {
   const el = els[0];
   if (el.type === 'text') return ['nw', 'ne', 'e', 'se', 'sw', 'w'];
   if (el.type === 'shape' && (el.shape === 'line' || el.shape === 'arrow' || el.shape === 'double-arrow')) return ['e', 'w'];
+  if (el.type === 'circuit') {
+    if ((el as CircuitElement).nodes && (el as CircuitElement).nodes!.length > 2) return ALL_HANDLES;
+    return [];
+  }
+  if (el.type === 'mechanics' && (el.mechanicsKind === 'ground' || el.mechanicsKind === 'spring')) return [];
+  if (el.type === 'plane') return ['nw', 'ne', 'se', 'sw'];
   return ALL_HANDLES;
 }
 
@@ -61,6 +70,73 @@ export function SelectionOverlay() {
               {handlesFor(els).map((h) => (
                 <div key={h} className={`sel-handle h-${h}`} data-handle={h} />
               ))}
+              {((single?.type === 'circuit' && (!single.nodes || single.nodes.length <= 2)) ||
+                (single?.type === 'mechanics' && (single.mechanicsKind === 'ground' || single.mechanicsKind === 'spring'))) && (
+                <>
+                  <div
+                    className="sel-handle linear-end"
+                    data-handle="linear-start"
+                    title="Mover ponto inicial livremente (arraste para conectar terminal)"
+                    style={{
+                      left: `0px`,
+                      top: `${single.h / 2}px`,
+                    }}
+                  />
+                  <div
+                    className="sel-handle linear-end"
+                    data-handle="linear-end"
+                    title="Mover ponto final livremente (arraste para conectar terminal)"
+                    style={{
+                      left: `${single.w}px`,
+                      top: `${single.h / 2}px`,
+                    }}
+                  />
+                </>
+              )}
+              {single?.type === 'plane' && (single as PlaneElement).planeKind === 'xyz' && (
+                <div
+                  className="sel-handle plane-orbit"
+                  data-handle="plane-orbit"
+                  title="Girar perspectiva 3D (arraste para orbitar e inclinar)"
+                  style={{
+                    left: `${single.w - 8}px`,
+                    top: `8px`,
+                  }}
+                />
+              )}
+              {single?.type === 'optic' && single.opticKind !== 'mirror-plane' && (
+                <div
+                  className="sel-handle optic-focus"
+                  data-handle="optic-focus"
+                  title="Ajustar Foco e Centro (C = 2F)"
+                  style={{
+                    left: `${getOpticFocusX(single)}px`,
+                    top: `${single.h / 2}px`,
+                  }}
+                />
+              )}
+              {single?.type === 'mechanics' && single.mechanicsKind === 'pulley' && (
+                <>
+                  <div
+                    className="sel-handle pulley-cord"
+                    data-handle="pulley-cord1"
+                    title="Ajustar ponta da corda 1"
+                    style={{
+                      left: `${(single.cord1 ?? { x: single.w * 0.25, y: single.h }).x}px`,
+                      top: `${(single.cord1 ?? { x: single.w * 0.25, y: single.h }).y}px`,
+                    }}
+                  />
+                  <div
+                    className="sel-handle pulley-cord"
+                    data-handle="pulley-cord2"
+                    title="Ajustar ponta da corda 2"
+                    style={{
+                      left: `${(single.cord2 ?? { x: single.w * 0.75, y: single.h }).x}px`,
+                      top: `${(single.cord2 ?? { x: single.w * 0.75, y: single.h }).y}px`,
+                    }}
+                  />
+                </>
+              )}
             </>
           )}
         </div>
@@ -366,8 +442,8 @@ function VertexEditOverlay() {
     );
   }
 
-  if (el.type === 'bezier') {
-    const bez = el as BezierElement;
+  if (el.type === 'bezier' || (el.type === 'circuit' && (el as CircuitElement).circuitKind === 'wire' && (el as CircuitElement).nodes)) {
+    const bez = el as any;
 
     const handleRemoveNode = (index: number) => {
       const curBez = selectPage(useBoard.getState()).elements.find((x) => x.id === bez.id) as BezierElement | undefined;
@@ -385,7 +461,7 @@ function VertexEditOverlay() {
 
     return (
       <div className="vertex-edit-layer" style={wrapStyle}>
-        {bez.nodes.map((node, i) => {
+        {(bez.nodes as BezierNode[]).map((node: BezierNode, i: number) => {
           return (
             <div
               key={i}
@@ -448,7 +524,7 @@ function VertexEditOverlay() {
         })}
 
         {/* Midpoint plus handles to insert new vertices on bezier curves */}
-        {bez.nodes.map((node, i) => {
+        {(bez.nodes as BezierNode[]).map((node: BezierNode, i: number) => {
           if (!bez.closed && i === bez.nodes.length - 1) return null;
           const next = bez.nodes[(i + 1) % bez.nodes.length];
           const mx = (node.x + next.x) / 2;
@@ -543,12 +619,77 @@ export function DraftLayer() {
             ))}
             <circle cx={draft.current.x} cy={draft.current.y} r={6} fill="#06b6d4" stroke="#ffffff" strokeWidth={2} />
           </svg>
-          {draft.nodes.length >= 2 && (
+          {draft.nodes.length >= 1 && (
             <div
-              className="shape-snapped-badge"
-              style={{ left: last.x, top: last.y - 12 }}
+              className="draft-curve-hud"
+              style={{
+                position: 'absolute',
+                left: last.x,
+                top: last.y - 18,
+                transform: 'translate(-50%, -100%)',
+                pointerEvents: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'rgba(15, 23, 42, 0.92)',
+                backdropFilter: 'blur(8px)',
+                padding: '4px 8px',
+                borderRadius: '8px',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 500,
+                zIndex: 60,
+                userSelect: 'none',
+              }}
             >
-              Enter ou duplo clique para concluir
+              <button
+                type="button"
+                style={{
+                  background: 'rgba(239, 68, 68, 0.25)',
+                  border: '1px solid rgba(239, 68, 68, 0.5)',
+                  color: '#fca5a5',
+                  padding: '3px 8px',
+                  borderRadius: '5px',
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                }}
+                title="Desfazer último nó inserido (Tecla Delete, Backspace ou Ctrl+Z)"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  const s = useBoard.getState();
+                  if (s.tool === 'bezier') undoLastBezierNode();
+                  else undoLastWireNode();
+                }}
+              >
+                ⌫ Desfazer nó
+              </button>
+
+              {draft.nodes.length >= 2 && (
+                <button
+                  type="button"
+                  style={{
+                    background: 'rgba(34, 197, 94, 0.25)',
+                    border: '1px solid rgba(34, 197, 94, 0.5)',
+                    color: '#86efac',
+                    padding: '3px 8px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                  }}
+                  title="Concluir linha/curva (Tecla Enter ou duplo clique)"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    const s = useBoard.getState();
+                    if (s.tool === 'bezier') finishActiveBezier();
+                    else finishActiveWire();
+                  }}
+                >
+                  ✓ Concluir
+                </button>
+              )}
             </div>
           )}
         </div>

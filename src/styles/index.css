@@ -756,6 +756,57 @@ html, body, #root {
 .sel-handle.h-sw { left: 0; top: 100%; cursor: nesw-resize; }
 .sel-handle.h-w  { left: 0; top: 50%; cursor: ew-resize; }
 
+.sel-handle.optic-focus {
+  background: #f59e0b;
+  border-color: #ffffff;
+  cursor: ew-resize;
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 2px #f59e0b, var(--shadow-sm);
+  z-index: 5;
+}
+
+.sel-handle.pulley-cord {
+  background: #10b981;
+  border-color: #ffffff;
+  cursor: grab;
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 2px #10b981, var(--shadow-sm);
+  z-index: 5;
+}
+.sel-handle.pulley-cord:active {
+  cursor: grabbing;
+}
+
+.sel-handle.linear-end,
+.sel-handle.ground-end {
+  background: #0284c7;
+  border-color: #ffffff;
+  cursor: grab;
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 2px #0284c7, var(--shadow-sm);
+  z-index: 5;
+}
+.sel-handle.linear-end:active,
+.sel-handle.ground-end:active {
+  cursor: grabbing;
+}
+
+.sel-handle.plane-orbit {
+  background: #8b5cf6;
+  border-color: #ffffff;
+  cursor: grab;
+  width: 15px;
+  height: 15px;
+  box-shadow: 0 0 0 2px #8b5cf6, var(--shadow-sm);
+  z-index: 5;
+}
+.sel-handle.plane-orbit:active {
+  cursor: grabbing;
+}
+
 /* Snap guides */
 .snap-guide {
   position: absolute;
