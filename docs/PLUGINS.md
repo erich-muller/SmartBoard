@@ -102,8 +102,11 @@ Helpers in `src/sdk/tools.ts` cover the usual interactions. Each shows a live pr
 
 - `createBoxTool`: click places the default size; drag draws a frame. `Shift` keeps the ratio and `Alt` draws from the center.
 - `createSegmentTool`: drag from one end to the other (springs, resistors), with optional point snapping.
-- `createPathTool`: click node by node, drag to bend, `Enter` or double click to finish (wires, curves).
-- `switchHandler`: one tool with variants that interact differently, e.g. a wire versus other components.
+- `createPathTool`: click node by node, drag to bend, `Enter` or double click to finish (curves, polylines).
+- `createChainTool`: connected segments placed one after another without leaving the tool. Each click (or drag) starts at the previous end point. `Esc`, a double click or closing on the first point ends the chain. `onKey` lets keys change options mid-chain (the circuit tool uses 1–8 to pick the component).
+- `switchHandler`: one tool with variants that interact differently, e.g. springs dragged as segments versus pulleys framed as boxes.
+
+Handlers may also implement `onHover(ctx, e)`, which runs while a mouse or pen moves over the page with no button pressed. It is useful for previews such as the next segment of a chain.
 
 Aid tools use `toggle` and a `useActive` hook instead of `handler`. One-shot actions such as "insert image" use `run`.
 

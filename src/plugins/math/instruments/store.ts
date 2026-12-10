@@ -16,7 +16,14 @@ export interface ProtractorState {
   y: number;
   radius: number;
   rotation: number;
+  /** Angle of the measuring arm, 0–180°. */
+  arm: number;
 }
+
+/** Ruler body height (page px); its top and bottom edges guide the pen. */
+export const RULER_H = 64;
+/** Page pixels per centimetre on the ruler scale. */
+export const PX_PER_CM = 40;
 
 export interface CompassState {
   active: boolean;
@@ -42,14 +49,14 @@ interface Store extends InstrumentsState {
 }
 
 function centeredPosition(s: InstrumentsState, name: InstrumentName, c: Point) {
-  if (name === 'ruler') return { x: Math.round(c.x - s.ruler.length / 2), y: Math.round(c.y - 35) };
+  if (name === 'ruler') return { x: Math.round(c.x - s.ruler.length / 2), y: Math.round(c.y - RULER_H / 2) };
   if (name === 'protractor') return { x: Math.round(c.x - s.protractor.radius), y: Math.round(c.y - s.protractor.radius) };
   return { x: Math.round(c.x), y: Math.round(c.y) };
 }
 
 export const useInstruments = create<Store>()((set, get) => ({
   ruler: { active: false, x: 180, y: 220, length: 460, rotation: 0 },
-  protractor: { active: false, x: 340, y: 320, radius: 200, rotation: 0 },
+  protractor: { active: false, x: 340, y: 320, radius: 200, rotation: 0, arm: 60 },
   compass: { active: false, x: 360, y: 360, radius: 120, angle: 0 },
 
   update: (name, patch) => set((s) => ({ [name]: { ...s[name], ...patch } }) as Partial<Store>),

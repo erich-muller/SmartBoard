@@ -266,6 +266,111 @@ export function createPathTool(o: PathToolOptions): ToolHandler & { finish: () =
 }
 
 /* ------------------------------------------------------------------------------------------------ */
+/*                              Chained segments (continuous assembly)                               */
+/* ------------------------------------------------------------------------------------------------ */
+
+export interface ChainToolOptions {
+  toolId: string;
+  /** Thickness of the segment box (its length comes from the pointer). */
+  thickness: (props: Record<string, unknown>) => number;
+  /** Point snapping (e.g. circuit terminals). */
+  snap?: (p: Point, ctx: ToolContext) => Point;
+  /** Keys that change the tool options mid-chain (e.g. digits picking a component). */
+  onKey?: (e: KeyboardEvent) => boolean;
+}
+
+/** End point of a segment box built from `a`. */
+function segmentEnd(a: Point, box: ElementBox): Point {
+  const rad = ((box.rotation ?? 0) * Math.PI) / 180;
+  return { x: a.x + Math.cos(rad) * box.w, y: a.y + Math.sin(rad) * box.w };
+}
+
+/**
+ * Builds connected segments one after another without leaving the tool: each
+ * click (or drag) places a segment from the previous end point. Clicking the
+ * last point again, double-clicking, Escape or closing on the first point ends
+ * the chain. Elements are added without selecting them so the tool stays active.
+ */
+export function createChainTool(o: ChainToolOptions): ToolHandler {
+  let anchor: Point | null = null;
+  let first: Point | null = null;
+  let down: Point | null = null;
+
+  const snap = (p: Point, ctx: ToolContext) => (o.snap ? o.snap(p, ctx) : p);
+  const near = (a: Point, b: Point, px: number, ctx: ToolContext) => Math.hypot(a.x - b.x, a.y - b.y) < px / ctx.zoom();
+  const box = (a: Point, b: Point, shift: boolean) =>
+    segmentBox(a, b, o.thickness(resolveToolProps(o.toolId)), shift);
+
+  const end = () => {
+    anchor = first = down = null;
+    useBoard.getState().setDraft(null);
+  };
+
+  const preview = (a: Point, b: Point, shift: boolean) =>
+    useBoard.getState().setDraft({ kind: 'preview', element: makeElementFromTool(o.toolId, box(a, b, shift)) });
+
+  const commit = (a: Point, b: Point, shift: boolean, ctx: ToolContext) => {
+    const bx = box(a, b, shift);
+    useBoard.getState().addElements([makeElementFromTool(o.toolId, bx)]);
+    const next = segmentEnd(a, bx);
+    if (first && near(next, first, 6, ctx)) return end();
+    anchor = next;
+    first ??= a;
+    useBoard.getState().setDraft(null);
+  };
+
+  /** A drag that starts away from the current end starts a new chain. */
+  const startOf = (ctx: ToolContext) => (anchor && down && !near(down, anchor, 16, ctx) ? down : anchor ?? down);
+
+  return {
+    onDown(ctx, e) {
+      down = snap(ctx.toPage(e), ctx);
+    },
+    onMove(ctx, e) {
+      const p = snap(ctx.toPage(e), ctx);
+      const dragged = down && !near(down, p, CLICK_PX, ctx);
+      const a = dragged ? startOf(ctx) : anchor;
+      if (a && !near(a, p, CLICK_PX, ctx)) preview(a, p, e.shiftKey);
+    },
+    onHover(ctx, e) {
+      if (!anchor) return;
+      const p = snap(ctx.toPage(e), ctx);
+      if (!near(anchor, p, CLICK_PX, ctx)) preview(anchor, p, e.shiftKey);
+    },
+    onUp(ctx, e) {
+      if (!down) return;
+      const p = snap(ctx.toPage(e), ctx);
+      const dragged = !near(down, p, CLICK_PX, ctx);
+      if (dragged) {
+        const a = startOf(ctx)!;
+        if (a !== anchor) first = null;
+        commit(a, p, e.shiftKey, ctx);
+      } else if (!anchor) {
+        anchor = first = p;
+      } else if (near(anchor, p, CLICK_PX * 2, ctx)) {
+        end();
+      } else {
+        commit(anchor, p, e.shiftKey, ctx);
+      }
+      down = null;
+    },
+    onCancel: end,
+    onDoubleClick() {
+      end();
+      return true;
+    },
+    onKeyDown(e) {
+      if (e.key === 'Escape' && anchor) {
+        end();
+        return true;
+      }
+      return o.onKey?.(e) ?? false;
+    },
+    onDeactivate: end,
+  };
+}
+
+/* ------------------------------------------------------------------------------------------------ */
 /*                                     Variants (one tool, many modes)                               */
 /* ------------------------------------------------------------------------------------------------ */
 
@@ -280,6 +385,7 @@ export function switchHandler(pick: () => ToolHandler, all: ToolHandler[]): Tool
     onMove: (ctx, e) => pick().onMove(ctx, e),
     onUp: (ctx, e) => pick().onUp(ctx, e),
     onCancel: (ctx) => pick().onCancel?.(ctx),
+    onHover: (ctx, e) => pick().onHover?.(ctx, e),
     onDoubleClick: (ctx, e) => pick().onDoubleClick?.(ctx, e) ?? false,
     onKeyDown: (e) => pick().onKeyDown?.(e) ?? false,
     onDeactivate: () => all.forEach((h) => h.onDeactivate?.()),

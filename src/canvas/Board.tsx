@@ -238,6 +238,7 @@ export function Board() {
     }
     const gst = gesture.current;
     if (gst && gst.pointerId === e.pointerId) gst.handler.onMove(ctx, e.nativeEvent);
+    else if (!gst && e.pointerType !== 'touch') handlerFor(useBoard.getState().tool).onHover?.(ctx, e.nativeEvent);
   };
 
   const endPointer = (e: React.PointerEvent<HTMLDivElement>, cancel: boolean) => {

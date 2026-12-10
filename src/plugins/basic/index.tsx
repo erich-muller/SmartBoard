@@ -13,12 +13,12 @@ import { CurveView, EmbedView, ImageView, PolygonView, ShapeView, StrokeView, Te
 import { TextInspector } from './TextInspector';
 import { EmbedInspector } from './EmbedInspector';
 import { EmbedDialog, EMBED_DIALOG } from './EmbedDialog';
-import { createPenTool } from './pen';
+import { createPenTool, PEN_THINNING } from './pen';
 import { eraserHandler } from './eraser';
 import { textHandler } from './text';
 import { createShapeAt, onShapeKindChange, shapeHandler, type ShapeToolKind } from './shape';
 import { dropMedia, pickImageFile } from './insert';
-import { RightTriangleIcon } from './icons';
+import { RightTriangleIcon, TaperedStrokeIcon, UniformStrokeIcon } from './icons';
 import {
   isLinearShape, type CurveElement, type EmbedElement, type ImageElement, type PolygonElement, type ShapeElement,
   type StrokeElement, type TextElement,
@@ -166,10 +166,21 @@ const curveElement: ElementDef<CurveElement> = {
   outline: (el) => el.nodes,
 };
 
+const TRACE_FIELD: Field<StrokeElement> = {
+  key: 'thinning',
+  label: 'Traço',
+  type: 'choice',
+  options: [
+    { value: PEN_THINNING, label: 'Variável', icon: TaperedStrokeIcon },
+    { value: 0, label: 'Constante', icon: UniformStrokeIcon },
+  ],
+};
+
 const strokeElement: ElementDef<StrokeElement> = {
   type: 'stroke',
   label: 'Traço',
   render: StrokeView,
+  fields: [TRACE_FIELD],
   styleKeys: ['stroke', 'strokeWidth', 'opacity'],
   erasable: true,
   outline: (el) => {
@@ -271,6 +282,7 @@ export const basicPlugin: Plugin = definePlugin({
       shortcut: 'p',
       handler: createPenTool('pen'),
       element: 'stroke',
+      defaultProps: { thinning: PEN_THINNING },
       styleKeys: ['stroke', 'strokeWidth', 'opacity'],
       defaultStyle: { strokeWidth: 4 },
       cursor: 'crosshair',
@@ -283,6 +295,7 @@ export const basicPlugin: Plugin = definePlugin({
       shortcut: 'h',
       handler: createPenTool('highlighter'),
       element: 'stroke',
+      fields: [],
       styleKeys: ['stroke', 'strokeWidth', 'opacity'],
       defaultStyle: { stroke: '#fde047', strokeWidth: 22, opacity: 0.45 },
       cursor: 'crosshair',

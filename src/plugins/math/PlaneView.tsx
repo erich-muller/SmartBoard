@@ -22,78 +22,64 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
   const fSize = Math.max(9, fontSize);
 
   if (planeKind === 'xyz') {
-    // 3D Cartesian Coordinate System
-    const O = { x: w / 2, y: h * 0.58 };
-    const L = Math.min(w, h) * 0.44;
-    const step = Math.max(16, gridStep);
-    const stepsCount = Math.max(1, Math.floor(L / step));
-
+    // 3D Cartesian Coordinate System: each axis gets its own length so the
+    // figure fills the element box whatever its proportions.
     const radYaw = (yaw * Math.PI) / 180;
     const radPitch = (pitch * Math.PI) / 180;
+    const step = Math.max(16, gridStep);
+    const { O, Lx, Ly, Lz } = fitAxes3d(w, h, radYaw, radPitch, showGrid, fSize);
+    const NEG = 0.7;
 
     // Projects 3D point (X, Y, Z) to 2D screen coordinate (u, v)
     const project = (x: number, y: number, z: number) => {
-      const u = -x * Math.cos(radYaw) + y * Math.sin(radYaw);
-      const v =
-        x * Math.sin(radYaw) * Math.sin(radPitch) +
-        y * Math.cos(radYaw) * Math.sin(radPitch) -
-        z * Math.cos(radPitch);
+      const [u, v] = projectRaw(x, y, z, radYaw, radPitch);
       return { u: O.x + u, v: O.y + v };
     };
 
     // Endpoints for positive axes
-    const pZ = project(0, 0, L);
-    const pX = project(L, 0, 0);
-    const pY = project(0, L, 0);
+    const pZ = project(0, 0, Lz);
+    const pX = project(Lx, 0, 0);
+    const pY = project(0, Ly, 0);
 
     // Endpoints for negative axes
-    const pNegZ = project(0, 0, -L * 0.7);
-    const pNegX = project(-L * 0.7, 0, 0);
-    const pNegY = project(0, -L * 0.7, 0);
+    const pNegZ = project(0, 0, -Lz * NEG);
+    const pNegX = project(-Lx * NEG, 0, 0);
+    const pNegY = project(0, -Ly * NEG, 0);
 
-    // 3D Ground Grid on XY plane (Z = 0)
+    const nX = Math.max(1, Math.floor(Lx / step));
+    const nY = Math.max(1, Math.floor(Ly / step));
+    const nZ = Math.max(1, Math.floor(Lz / step));
+
+    // 3D Ground Grid on XY plane (Z = 0), spanning the drawn part of each axis
     const gridLines: React.ReactNode[] = [];
     if (showGrid) {
-      for (let i = -stepsCount; i <= stepsCount; i++) {
-        const p1 = project(i * step, -stepsCount * step, 0);
-        const p2 = project(i * step, stepsCount * step, 0);
+      const x0 = -Math.floor((Lx * NEG) / step) * step;
+      const x1 = nX * step;
+      const y0 = -Math.floor((Ly * NEG) / step) * step;
+      const y1 = nY * step;
+      for (let gx = x0; gx <= x1 + 0.5; gx += step) {
+        const p1 = project(gx, y0, 0);
+        const p2 = project(gx, y1, 0);
         gridLines.push(
-          <line
-            key={`gx-${i}`}
-            x1={p1.u}
-            y1={p1.v}
-            x2={p2.u}
-            y2={p2.v}
-            stroke={gridColor}
-            strokeWidth={1}
-            opacity={i === 0 ? 0.35 : 0.22}
-          />
+          <line key={`gx-${gx}`} x1={p1.u} y1={p1.v} x2={p2.u} y2={p2.v} stroke={gridColor} strokeWidth={1} opacity={0.22} />
         );
-
-        const q1 = project(-stepsCount * step, i * step, 0);
-        const q2 = project(stepsCount * step, i * step, 0);
+      }
+      for (let gy = y0; gy <= y1 + 0.5; gy += step) {
+        const q1 = project(x0, gy, 0);
+        const q2 = project(x1, gy, 0);
         gridLines.push(
-          <line
-            key={`gy-${i}`}
-            x1={q1.u}
-            y1={q1.v}
-            x2={q2.u}
-            y2={q2.v}
-            stroke={gridColor}
-            strokeWidth={1}
-            opacity={i === 0 ? 0.35 : 0.22}
-          />
+          <line key={`gy-${gy}`} x1={q1.u} y1={q1.v} x2={q2.u} y2={q2.v} stroke={gridColor} strokeWidth={1} opacity={0.22} />
         );
       }
     }
 
     // Ticks and numerical values
     const ticks: React.ReactNode[] = [];
-    for (let k = 1; k <= stepsCount; k++) {
+    for (let k = 1; k <= Math.max(nX, nY, nZ); k++) {
       const val = k;
       // Z axis ticks
       const ptZ = project(0, 0, k * step);
-      ticks.push(
+      if (k <= nZ) ticks.push(
         <line
           key={`tz-${k}`}
           x1={ptZ.u - 4}
@@ -104,7 +90,7 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
           strokeWidth={sw}
         />
       );
-      if (showNumbers) {
+      if (showNumbers && k <= nZ) {
         ticks.push(
           <text
             key={`ltz-${k}`}
@@ -123,7 +109,7 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
       // X axis ticks
       const ptX = project(k * step, 0, 0);
       const tickDeltaX = { dx: -3 * Math.sin(radYaw), dy: 3 * Math.cos(radYaw) };
-      ticks.push(
+      if (k <= nX) ticks.push(
         <line
           key={`tx-${k}`}
           x1={ptX.u - tickDeltaX.dx}
@@ -134,7 +120,7 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
           strokeWidth={sw}
         />
       );
-      if (showNumbers) {
+      if (showNumbers && k <= nX) {
         ticks.push(
           <text
             key={`ltx-${k}`}
@@ -153,7 +139,7 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
       // Y axis ticks
       const ptY = project(0, k * step, 0);
       const tickDeltaY = { dx: 3 * Math.cos(radYaw), dy: 3 * Math.sin(radYaw) };
-      ticks.push(
+      if (k <= nY) ticks.push(
         <line
           key={`ty-${k}`}
           x1={ptY.u - tickDeltaY.dx}
@@ -164,7 +150,7 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
           strokeWidth={sw}
         />
       );
-      if (showNumbers) {
+      if (showNumbers && k <= nY) {
         ticks.push(
           <text
             key={`lty-${k}`}
@@ -478,3 +464,60 @@ export function PlaneView({ el }: ElementRenderProps<PlaneElement>) {
   );
 }
 
+
+/* ------------------------------------------------------------------------------------------------ */
+
+/** Oblique projection of a 3D point (screen offsets from the origin). */
+function projectRaw(x: number, y: number, z: number, yaw: number, pitch: number): [number, number] {
+  const u = -x * Math.cos(yaw) + y * Math.sin(yaw);
+  const v = x * Math.sin(yaw) * Math.sin(pitch) + y * Math.cos(yaw) * Math.sin(pitch) - z * Math.cos(pitch);
+  return [u, v];
+}
+
+/**
+ * Chooses independent axis lengths and the origin so the projected figure
+ * (axes, negative parts and ground grid) fills a w × h box with room for labels.
+ */
+function fitAxes3d(w: number, h: number, yaw: number, pitch: number, grid: boolean, font: number) {
+  const NEG = 0.7;
+  const m = font * 1.6 + 6;
+  const W = Math.max(20, w - 2 * m);
+  const H = Math.max(20, h - 2 * m);
+
+  const bounds = (lx: number, ly: number, lz: number) => {
+    const pts: [number, number, number][] = [
+      [lx, 0, 0], [-lx * NEG, 0, 0], [0, ly, 0], [0, -ly * NEG, 0], [0, 0, lz], [0, 0, -lz * NEG],
+    ];
+    if (grid) for (const gx of [lx, -lx * NEG]) for (const gy of [ly, -ly * NEG]) pts.push([gx, gy, 0]);
+    let minU = 0, maxU = 0, minV = 0, maxV = 0;
+    for (const [x, y, z] of pts) {
+      const [u, v] = projectRaw(x, y, z, yaw, pitch);
+      minU = Math.min(minU, u); maxU = Math.max(maxU, u);
+      minV = Math.min(minV, v); maxV = Math.max(maxV, v);
+    }
+    return { minU, maxU, minV, maxV };
+  };
+
+  // Search the axis proportions (z = 1) that best match the box, mildly preferring equal axes.
+  let best = { score: -Infinity, lx: 1, ly: 1, s: 1 };
+  for (let i = 0; i <= 24; i++) {
+    for (let j = 0; j <= 24; j++) {
+      const lx = 0.35 * Math.pow(10, i / 24);
+      const ly = 0.35 * Math.pow(10, j / 24);
+      const b = bounds(lx, ly, 1);
+      const bw = b.maxU - b.minU || 1e-6;
+      const bh = b.maxV - b.minV || 1e-6;
+      const sc = Math.min(W / bw, H / bh);
+      const fill = ((sc * bw) / W) * ((sc * bh) / H);
+      const score = fill - 0.04 * (Math.abs(Math.log(lx)) + Math.abs(Math.log(ly)) + Math.abs(Math.log(lx / ly)));
+      if (score > best.score) best = { score, lx, ly, s: sc };
+    }
+  }
+
+  const Lx = best.lx * best.s;
+  const Ly = best.ly * best.s;
+  const Lz = best.s;
+  const b = bounds(Lx, Ly, Lz);
+  const O = { x: w / 2 - (b.minU + b.maxU) / 2, y: h / 2 - (b.minV + b.maxV) / 2 };
+  return { O, Lx, Ly, Lz };
+}

@@ -2,11 +2,11 @@ import { Atom as AtomIcon, Eye, FlipVertical2, Lightbulb, Power, Ruler } from 'l
 import type { BoardElement, Point } from '../../model/types';
 import type { ElementDef, ElementHandle, Field, FieldOption, Plugin, ToolHandler, VertexSpec } from '../../sdk/types';
 import { definePlugin } from '../../sdk/define';
-import { createBoxTool, createPathTool, createSegmentTool, segmentBox, switchHandler } from '../../sdk/tools';
-import { makeElement, resolveToolProps, resolveToolStyle, useToolProps, type ElementBox } from '../../sdk/api';
+import { createBoxTool, createChainTool, createSegmentTool, segmentBox, switchHandler } from '../../sdk/tools';
+import { centeredBox, makeElementFromTool, resolveToolProps, useToolProps } from '../../sdk/api';
 import { getPage, useBoard } from '../../store/board';
 import { center, rotatePoint } from '../../model/geometry';
-import { nodesBounds, refitBox, scaleNodes, scalePoint } from '../../lib/curves';
+import { refitBox, scaleNodes, scalePoint } from '../../lib/curves';
 import { CircuitView, MechanicsView, OpticView, getOpticFocusX } from './views';
 import { findSnapPoint, getCircuitSnapPoints, getMechanicsSnapPoints, type SnapTargetPoint } from './snapping';
 import {
@@ -55,7 +55,7 @@ const option = <K extends string>(value: K, label: string, icon: FieldOption['ic
 /* ------------------------------------------------------------------------------------------------ */
 
 const CIRCUIT: Record<CircuitKind, { label: string; icon: FieldOption['icon']; w: number; h: number; value: string }> = {
-  wire: { label: 'Fio', icon: WireIcon, w: 120, h: 40, value: '' },
+  wire: { label: 'Fio', icon: WireIcon, w: 120, h: 24, value: '' },
   resistor: { label: 'Resistor', icon: ResistorIcon, w: 140, h: 44, value: '10 Ω' },
   battery: { label: 'Pilha', icon: BatteryIcon, w: 120, h: 44, value: '12 V' },
   bulb: { label: 'Lâmpada', icon: BulbIcon, w: 100, h: 48, value: '' },
@@ -65,7 +65,7 @@ const CIRCUIT: Record<CircuitKind, { label: string; icon: FieldOption['icon']; w
   ammeter: { label: 'Amperímetro', icon: AmmeterIcon, w: 100, h: 48, value: 'A' },
 };
 
-const COMPONENTS = (Object.keys(CIRCUIT) as CircuitKind[]).filter((k) => k !== 'wire');
+const CIRCUIT_KINDS = Object.keys(CIRCUIT) as CircuitKind[];
 const hasValue = (k: unknown) => k === 'resistor' || k === 'battery' || k === 'capacitor';
 const circuitOption = (k: CircuitKind) => option(k, CIRCUIT[k].label, CIRCUIT[k].icon);
 
@@ -103,8 +103,8 @@ const circuitElement: ElementDef<CircuitElement> = {
       key: 'circuitKind',
       label: 'Componente',
       type: 'choice',
-      options: COMPONENTS.map(circuitOption),
-      visible: (v) => v.circuitKind !== 'wire',
+      options: CIRCUIT_KINDS.map(circuitOption),
+      visible: (v) => !isPathWire(v as CircuitElement),
       apply: (el, v) => {
         const kind = v as CircuitKind;
         // Keep custom values, replace the default value of the previous component.
@@ -128,35 +128,33 @@ const circuitElement: ElementDef<CircuitElement> = {
 
 const circuitSnap = (p: Point, ctx: { zoom: () => number }) => snapWith(getCircuitSnapPoints, p, ctx.zoom(), getPage().elements);
 
-const componentTool = createSegmentTool({
-  toolId: 'circuit',
-  size: (props) => CIRCUIT[props.circuitKind as CircuitKind] ?? CIRCUIT.resistor,
-  snap: circuitSnap,
-});
+/** Picks a component (and its default value) for the circuit tool. */
+function setCircuitKind(kind: CircuitKind) {
+  useBoard.getState().setToolProps('circuit', { circuitKind: kind, value: CIRCUIT[kind].value });
+}
 
-const wireTool = createPathTool({
+/**
+ * Continuous assembly: each click places the current component from the last
+ * terminal. Keys 1–8 switch the component mid-chain.
+ */
+const circuitHandler: ToolHandler = createChainTool({
   toolId: 'circuit',
-  closable: false,
+  thickness: (props) => (CIRCUIT[props.circuitKind as CircuitKind] ?? CIRCUIT.resistor).h,
   snap: circuitSnap,
-  commit(nodes) {
-    const box: ElementBox = nodesBounds(nodes);
-    return makeElement<CircuitElement>('circuit', box, resolveToolStyle('circuit'), {
-      circuitKind: 'wire',
-      value: '',
-      nodes: nodes.map((n) => ({
-        x: +(n.x - box.x).toFixed(2),
-        y: +(n.y - box.y).toFixed(2),
-        cpIn: n.cpIn ? { ...n.cpIn } : undefined,
-        cpOut: n.cpOut ? { ...n.cpOut } : undefined,
-      })),
-    });
+  onKey: (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const kind = CIRCUIT_KINDS[Number(e.key) - 1];
+    if (!kind) return false;
+    setCircuitKind(kind);
+    return true;
   },
 });
 
-const circuitHandler: ToolHandler = switchHandler(
-  () => (resolveToolProps('circuit').circuitKind === 'wire' ? wireTool : componentTool.handler),
-  [wireTool, componentTool.handler],
-);
+const createCircuitAt = (p: Point) => {
+  const { circuitKind } = resolveToolProps('circuit');
+  const { w, h } = CIRCUIT[circuitKind as CircuitKind] ?? CIRCUIT.resistor;
+  return makeElementFromTool('circuit', centeredBox(w, h, p));
+};
 
 function useCircuitIcon() {
   const { circuitKind } = useToolProps<{ circuitKind: CircuitKind }>('circuit');
@@ -395,18 +393,14 @@ export const physicsPlugin: Plugin = definePlugin({
       useIcon: useCircuitIcon,
       kind: 'create',
       handler: circuitHandler,
-      createAt: (p) =>
-        resolveToolProps('circuit').circuitKind === 'wire' ? null : componentTool.createAt(p),
+      createAt: createCircuitAt,
       fields: [
         {
           key: 'circuitKind',
           label: 'Componente',
           type: 'choice',
-          options: (Object.keys(CIRCUIT) as CircuitKind[]).map(circuitOption),
-          apply: (_props, v) => {
-            wireTool.finish();
-            return { value: CIRCUIT[v as CircuitKind].value };
-          },
+          options: CIRCUIT_KINDS.map((k, i) => ({ ...circuitOption(k), label: `${CIRCUIT[k].label} (${i + 1})` })),
+          apply: (_props, v) => ({ value: CIRCUIT[v as CircuitKind].value }),
         },
         ...(circuitValueFields as Field[]),
       ],

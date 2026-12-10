@@ -4,7 +4,8 @@ import type { BoardElement } from '../../model/types';
 import { snapPoint } from '../../core/registry';
 import type { ToolHandler } from '../../sdk/types';
 import { coalesced } from '../../sdk/tools';
-import { resolveToolStyle } from '../../sdk/api';
+import { resolveToolProps, resolveToolStyle } from '../../sdk/api';
+import { presetsOf } from '../../store/presets';
 import { recognizeShape, type RecognizedShape } from './shapeRecognition';
 import type { PolygonElement, ShapeElement, StrokeElement } from './types';
 
@@ -58,11 +59,24 @@ function buildRecognizedElement(rec: RecognizedShape, style: StrokeElement['styl
   return el;
 }
 
+/** Pen thinning: 0 draws constant width, higher values follow pressure and speed. */
+export const PEN_THINNING = 0.6;
+
 export function createPenTool(kind: 'pen' | 'highlighter'): ToolHandler {
-  const thinning = kind === 'highlighter' ? 0 : 0.6;
+  let thinning = 0;
 
   return {
+    onKeyDown(e) {
+      // 1–9 pick the saved quick colors.
+      if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return false;
+      const color = presetsOf(kind)[Number(e.key) - 1];
+      if (!color) return false;
+      useBoard.getState().setToolStyle(kind, { stroke: color });
+      return true;
+    },
+
     onDown(ctx, e) {
+      thinning = kind === 'highlighter' ? 0 : Number(resolveToolProps(kind).thinning ?? PEN_THINNING);
       clearHoldTimer();
       recognizedElement = null;
       const s = useBoard.getState();

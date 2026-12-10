@@ -11,7 +11,7 @@ export {
   centeredBox, getElementLabel, insertElement, makeElement, makeElementFromTool, resolveToolProps,
   resolveToolStyle, useToolProps, useToolStyle, viewportCenter, type ElementBox,
 } from './api';
-export { coalesced, createBoxTool, createPathTool, createSegmentTool, segmentBox, switchHandler } from './tools';
+export { coalesced, createBoxTool, createChainTool, createPathTool, createSegmentTool, segmentBox, switchHandler } from './tools';
 export { useBoard, getPage, findElement, selectPage } from '../store/board';
 export { registerPlugin, setPluginEnabled, useRegistry, getElementDef, getTool } from '../core/registry';
 export { center, rotatePoint, snapAngle, aabb } from '../model/geometry';

@@ -165,6 +165,8 @@ export interface ToolHandler {
   onDown: (ctx: ToolContext, e: PointerEvent) => void;
   onMove: (ctx: ToolContext, e: PointerEvent) => void;
   onUp: (ctx: ToolContext, e: PointerEvent) => void;
+  /** Pointer moving over the page with no button pressed (mouse and pen only). */
+  onHover?: (ctx: ToolContext, e: PointerEvent) => void;
   /** Gesture aborted (e.g. a second finger starts a pinch). */
   onCancel?: (ctx: ToolContext) => void;
   /** Return `true` to consume the double click. */

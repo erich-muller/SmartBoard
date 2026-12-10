@@ -66,6 +66,10 @@ Os plugins nativos usam exatamente a mesma API disponível para a comunidade. Ve
 
 O quadro é salvo automaticamente no navegador (IndexedDB). Pelo menu é possível salvar uma cópia `.smartboard.json` e abri-la em outro computador. Elementos de plugins ausentes são preservados no arquivo e aparecem como um marcador até que o plugin seja instalado.
 
+## Publicação
+
+Cada push em `master` publica o app no GitHub Pages pelo workflow [.github/workflows/deploy.yml](.github/workflows/deploy.yml). Ele também pode ser disparado à mão na aba Actions. Os caminhos do build são relativos (`base: './'`), então o mesmo build funciona em qualquer subcaminho ou domínio.
+
 ## Tecnologias
 
 React 19, TypeScript, Vite, Zustand, perfect-freehand, KaTeX (com mhchem), react-markdown e Lucide.

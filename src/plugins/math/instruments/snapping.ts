@@ -1,5 +1,5 @@
 import type { Point } from '../../../model/types';
-import type { InstrumentsState } from './store';
+import { RULER_H, type InstrumentsState } from './store';
 
 export type InstrumentLockType =
   | 'ruler-top'
@@ -51,8 +51,8 @@ export function snapToInstruments(point: Point, instruments: InstrumentsState): 
     const clampedX = Math.max(0, Math.min(ruler.length, localX));
     const radBack = (ruler.rotation * Math.PI) / 180;
     return {
-      x: +(ruler.x + clampedX * Math.cos(radBack) - 70 * Math.sin(radBack)).toFixed(2),
-      y: +(ruler.y + clampedX * Math.sin(radBack) + 70 * Math.cos(radBack)).toFixed(2),
+      x: +(ruler.x + clampedX * Math.cos(radBack) - RULER_H * Math.sin(radBack)).toFixed(2),
+      y: +(ruler.y + clampedX * Math.sin(radBack) + RULER_H * Math.cos(radBack)).toFixed(2),
     };
   }
 
@@ -113,18 +113,18 @@ export function snapToInstruments(point: Point, instruments: InstrumentsState): 
         };
       }
 
-      // Close to bottom edge (y ≈ 70)
-      if (Math.abs(localY - 70) <= 24) {
+      // Close to bottom edge (y ≈ RULER_H)
+      if (Math.abs(localY - RULER_H) <= 24) {
         activeLock = 'ruler-bottom';
         return {
-          x: +(ruler.x + clampedX * Math.cos(radBack) - 70 * Math.sin(radBack)).toFixed(2),
-          y: +(ruler.y + clampedX * Math.sin(radBack) + 70 * Math.cos(radBack)).toFixed(2),
+          x: +(ruler.x + clampedX * Math.cos(radBack) - RULER_H * Math.sin(radBack)).toFixed(2),
+          y: +(ruler.y + clampedX * Math.sin(radBack) + RULER_H * Math.cos(radBack)).toFixed(2),
         };
       }
 
       // Inside ruler body: prevent drawing underneath! Force latch to nearest edge
-      if (localY > 0 && localY < 70) {
-        if (localY <= 35) {
+      if (localY > 0 && localY < RULER_H) {
+        if (localY <= RULER_H / 2) {
           activeLock = 'ruler-top';
           return {
             x: +(ruler.x + clampedX * Math.cos(radBack)).toFixed(2),
@@ -133,8 +133,8 @@ export function snapToInstruments(point: Point, instruments: InstrumentsState): 
         } else {
           activeLock = 'ruler-bottom';
           return {
-            x: +(ruler.x + clampedX * Math.cos(radBack) - 70 * Math.sin(radBack)).toFixed(2),
-            y: +(ruler.y + clampedX * Math.sin(radBack) + 70 * Math.cos(radBack)).toFixed(2),
+            x: +(ruler.x + clampedX * Math.cos(radBack) - RULER_H * Math.sin(radBack)).toFixed(2),
+            y: +(ruler.y + clampedX * Math.sin(radBack) + RULER_H * Math.cos(radBack)).toFixed(2),
           };
         }
       }

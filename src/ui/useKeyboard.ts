@@ -46,13 +46,11 @@ export function useKeyboard() {
         return;
       }
 
-      // 2. Editing commands.
+      // 2. Editing commands (copy, cut and paste go through the clipboard events in useClipboard).
       if (mod && !e.altKey) {
         const run: Record<string, () => void> = {
           z: () => (e.shiftKey ? s.redo() : s.undo()),
           y: () => s.redo(),
-          c: () => s.copySelection(),
-          v: () => s.paste(),
           d: () => s.duplicateSelection(),
           a: () => {
             s.setTool('select');

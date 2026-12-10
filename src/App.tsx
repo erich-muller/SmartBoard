@@ -9,11 +9,13 @@ import { ViewControls } from './ui/ViewControls';
 import { PageDialog } from './ui/PageDialog';
 import { ShortcutsDialog } from './ui/ShortcutsDialog';
 import { PluginsDialog } from './ui/PluginsDialog';
+import { useClipboard } from './ui/useClipboard';
 import { useKeyboard } from './ui/useKeyboard';
 
 export function App() {
   useRegistry();
   useKeyboard();
+  useClipboard();
   useEffect(() => {
     initPersistence();
   }, []);

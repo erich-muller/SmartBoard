@@ -8,11 +8,12 @@ import type { Field } from '../sdk/types';
 import type { BoardElement, DashStyle, Style, StyleKey } from '../model/types';
 import { HIGHLIGHT_COLORS, INK_COLORS } from '../model/defaults';
 import { FieldControl } from './fields';
-import { ColorGrid } from './colors';
+import { ColorGrid, ColorPresets } from './colors';
 import { IconButton, Popover } from './primitives';
 
 const STROKE_WIDTHS = [1, 2, 4, 8, 14, 20];
 const ERASER_SIZES = [12, 24, 40, 64];
+const PRESET_TOOLS = ['pen', 'highlighter'];
 const FONT_SIZES = [14, 18, 24, 32, 44, 60, 80];
 
 /** Groups rapid changes (sliders, steppers) of the same property into one undo step. */
@@ -80,6 +81,7 @@ export function Inspector() {
         style={style}
         palette={tool === 'highlighter' ? HIGHLIGHT_COLORS : INK_COLORS}
         widths={tool === 'eraser' ? ERASER_SIZES : STROKE_WIDTHS}
+        presets={PRESET_TOOLS.includes(tool) ? tool : undefined}
         onChange={(patch) => s.setToolStyle(tool, patch)}
       />
     </div>
@@ -121,6 +123,7 @@ function SelectionInspector({ elements }: { elements: BoardElement[] }) {
           style={elements[0].style}
           palette={INK_COLORS}
           widths={STROKE_WIDTHS}
+          presets={elements.every((e) => e.type === 'stroke') ? 'pen' : undefined}
           onChange={(patch) => {
             pushHistoryOnce(`${ids.join()}:${Object.keys(patch).join()}`);
             s.updateElements(ids, (el) => ({ style: { ...el.style, ...patch } }));
@@ -196,16 +199,19 @@ interface StyleControlsProps {
   style: Style;
   palette: string[];
   widths: number[];
+  /** Shows the saved quick colors of this group next to the color control. */
+  presets?: string;
   onChange: (patch: Partial<Style>) => void;
 }
 
-function StyleControls({ keys, style, palette, widths, onChange }: StyleControlsProps) {
+function StyleControls({ keys, style, palette, widths, presets, onChange }: StyleControlsProps) {
   const has = (k: StyleKey) => keys.includes(k);
   if (!keys.length) return null;
   const onlySize = keys.length === 1 && keys[0] === 'strokeWidth';
 
   return (
     <div className="inspector-group">
+      {has('stroke') && presets && <ColorPresets group={presets} value={style.stroke} onChange={(c) => onChange({ stroke: c })} />}
       {has('stroke') && (
         <Popover label="Cor do traço" trigger={<span className="swatch" style={{ background: style.stroke }} />}>
           {(close) => <ColorGrid colors={palette} value={style.stroke} onChange={(c) => (onChange({ stroke: c }), close())} />}
