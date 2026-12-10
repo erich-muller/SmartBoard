@@ -1,0 +1,142 @@
+/* Design tokens. Plugins should use these variables so they blend in. */
+
+:root {
+  --font-ui: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-board: 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* Neutral scale */
+  --gray-0: #ffffff;
+  --gray-50: #f8f9fb;
+  --gray-100: #f1f3f6;
+  --gray-150: #e9ecf1;
+  --gray-200: #e1e5eb;
+  --gray-300: #cdd3dc;
+  --gray-400: #9aa3b2;
+  --gray-500: #6b7484;
+  --gray-700: #3a4150;
+  --gray-900: #161a22;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eaf1fe;
+  --accent-ring: rgba(37, 99, 235, 0.28);
+  --danger: #dc2626;
+  --danger-soft: #fdecec;
+
+  --bg: #eceef2;
+  --surface: var(--gray-0);
+  --surface-2: var(--gray-50);
+  --hover: var(--gray-100);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+  --text: var(--gray-900);
+  --text-2: var(--gray-500);
+  --text-3: var(--gray-400);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-2: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-3: 0 2px 6px rgba(16, 24, 40, 0.06), 0 12px 32px rgba(16, 24, 40, 0.14);
+  --shadow-page: 0 1px 3px rgba(16, 24, 40, 0.08), 0 8px 28px rgba(16, 24, 40, 0.08);
+
+  --header-h: 48px;
+  --control-h: 32px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Aliases kept for plugin stylesheets written against the previous names. */
+  --primary: var(--accent);
+  --primary-hover: var(--accent-hover);
+  --primary-light: var(--accent-soft);
+  --bg-surface: var(--surface);
+  --border-color: var(--border);
+  --text-main: var(--text);
+  --text-muted: var(--text-2);
+  --radius-md: var(--radius);
+  --shadow-sm: var(--shadow-1);
+  --shadow-md: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1, h2, h3, h4, h5, h6,
+p, ul, ol, figure, blockquote, dl, dd {
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+kbd {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  padding: 1px 5px;
+  min-width: 18px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+}
+
+/* KaTeX must not inherit the box-sizing reset. */
+.katex,
+.katex * {
+  box-sizing: content-box !important;
+}
+
+.katex {
+  font-size: 1.15em;
+  line-height: normal;
+  white-space: normal;
+}
+
+.katex-display {
+  margin: 0.6em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}

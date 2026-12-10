@@ -1,47 +1,35 @@
 import { create } from 'zustand';
-import type {
-  BezierNode, BoardDocument, BoardElement, CalculatorState, CircuitElement, CircuitKind, Discipline, InstrumentsState, MechanicsKind, OpticKind, Page, PlaneKind, Point, ProtractorState, RulerState, ShapeKind, SolidKind, Style, ToolId,
-} from '../model/types';
-import { createDocument, createPage, DEFAULT_TOOL_STYLES, uid } from '../model/defaults';
+import type { BoardDocument, BoardElement, Page, Point, Style } from '../model/types';
+import { createDocument, createPage, uid } from '../model/defaults';
 import type { SnapGuide } from '../model/geometry';
-import { finishActiveBezier } from '../tools/bezier';
-import { finishActiveWire } from '../tools/physics';
+import { getElementDef, getTool } from '../core/registry';
 
 const HISTORY_LIMIT = 120;
+const MAX_ZOOM = 4;
+const MIN_ZOOM = 0.2;
 
-export type DialogId =
-  | 'page'
-  | 'embed'
-  | 'periodic-table'
-  | 'reactions'
-  | 'glassware'
-  | null;
-
+/** Transient visuals drawn above the page while a gesture is in progress. */
 export type Draft =
   | { kind: 'stroke'; points: number[][]; style: Style; thinning: number; simulatePressure: boolean }
   | { kind: 'marquee'; x: number; y: number; w: number; h: number }
   | { kind: 'lasso'; points: Point[] }
   | { kind: 'eraser'; x: number; y: number; r: number }
-  | { kind: 'rotation'; x: number; y: number; angle: number }
-  | { kind: 'bezier'; nodes: BezierNode[]; current: Point; style: Style; closed: boolean }
-  | { kind: 'shapeRecognition'; preview: BoardElement; originalPoints: number[][] };
+  | { kind: 'label'; x: number; y: number; text: string }
+  | { kind: 'path'; nodes: { x: number; y: number; cpIn?: Point; cpOut?: Point }[]; current: Point; style: Style; closed: boolean }
+  | { kind: 'preview'; element: BoardElement };
 
 export type ElementPatch = Partial<BoardElement> | ((el: BoardElement) => Partial<BoardElement>);
 
 export interface BoardState {
   doc: BoardDocument;
   pageId: string;
-  discipline: Discipline;
-  tool: ToolId;
-  shapeKind: ShapeKind;
-  polygonSides: number;
-  solidKind: SolidKind;
-  circuitKind: CircuitKind;
-  opticKind: OpticKind;
-  mechanicsKind: MechanicsKind;
-  planeKind: PlaneKind;
+  workspace: string;
+  tool: string;
+  /** Per-tool style overrides (merged over the tool defaults). */
+  toolStyles: Record<string, Partial<Style>>;
+  /** Per-tool option overrides (merged over the tool default props). */
+  toolProps: Record<string, Record<string, unknown>>;
   vertexEditId: string | null;
-  toolStyles: Record<ToolId, Style>;
   selectedIds: string[];
   editingId: string | null;
   interactingId: string | null;
@@ -51,32 +39,18 @@ export interface BoardState {
   past: BoardDocument[];
   future: BoardDocument[];
   clipboard: BoardElement[];
-  dialog: DialogId;
-  calculator: CalculatorState;
-  instruments: InstrumentsState;
+  /** Id of the open dialog (shell or plugin defined). */
+  dialog: string | null;
 
-  setDiscipline: (discipline: Discipline) => void;
-  setTool: (tool: ToolId) => void;
-  setShapeKind: (kind: ShapeKind) => void;
-  setPolygonSides: (sides: number) => void;
-  setSolidKind: (kind: SolidKind) => void;
-  setCircuitKind: (kind: CircuitKind) => void;
-  setOpticKind: (kind: OpticKind) => void;
-  setMechanicsKind: (kind: MechanicsKind) => void;
-  setPlaneKind: (kind: PlaneKind) => void;
-  toggleCircuitState: (id: string) => void;
+  setWorkspace: (id: string) => void;
+  setTool: (tool: string) => void;
+  setToolStyle: (tool: string, patch: Partial<Style>) => void;
+  setToolProps: (tool: string, patch: Record<string, unknown>) => void;
   setVertexEditId: (id: string | null) => void;
-  setToolStyle: (tool: ToolId, patch: Partial<Style>) => void;
   setZoom: (zoom: number) => void;
-  setDialog: (dialog: DialogId) => void;
+  setDialog: (dialog: string | null) => void;
   setGuides: (guides: SnapGuide[]) => void;
   setDraft: (draft: Draft | null) => void;
-
-  setCalculator: (patch: Partial<CalculatorState>) => void;
-  toggleCalculator: () => void;
-  updateInstrument: <K extends keyof InstrumentsState>(name: K, patch: Partial<InstrumentsState[K]>) => void;
-  toggleInstrument: (name: keyof InstrumentsState, center?: Point) => void;
-  centerInstrument: (name: keyof InstrumentsState, center: Point) => void;
 
   pushHistory: () => void;
   undo: () => void;
@@ -95,19 +69,17 @@ export interface BoardState {
   updateElements: (ids: string[], patch: ElementPatch) => void;
   deleteElements: (ids: string[], opts?: { history?: boolean }) => void;
   setSelection: (ids: string[]) => void;
-  /** Starts editing a text element. `docBefore` is passed when the element was just created. */
+  /** Starts in-place editing. `docBefore` is passed when the element was just created. */
   beginEdit: (id: string, docBefore?: BoardDocument) => void;
   endEdit: () => void;
   setInteracting: (id: string | null) => void;
   applyStyle: (patch: Partial<Style>) => void;
   reorder: (mode: 'front' | 'back' | 'forward' | 'backward') => void;
+  toggleLock: () => void;
   duplicateSelection: () => void;
   copySelection: () => void;
   paste: () => void;
 }
-
-const MAX_ZOOM = 4;
-const MIN_ZOOM = 0.2;
 
 function mapPage(doc: BoardDocument, pageId: string, fn: (p: Page) => Page): BoardDocument {
   return { ...doc, pages: doc.pages.map((p) => (p.id === pageId ? fn(p) : p)) };
@@ -119,22 +91,16 @@ function cloneElements(els: BoardElement[], offset: number): BoardElement[] {
 
 const initialDoc = createDocument();
 
-let editSession: { id: string; docBefore: BoardDocument; original: string } | null = null;
+let editSession: { id: string; docBefore: BoardDocument; snapshot: string } | null = null;
 
 export const useBoard = create<BoardState>()((set, get) => ({
   doc: initialDoc,
   pageId: initialDoc.pages[0].id,
-  discipline: 'math',
+  workspace: 'general',
   tool: 'pen',
-  shapeKind: 'rect',
-  polygonSides: 5,
-  solidKind: 'prism',
-  circuitKind: 'resistor',
-  opticKind: 'mirror-concave',
-  mechanicsKind: 'pulley',
-  planeKind: 'xy',
+  toolStyles: {},
+  toolProps: {},
   vertexEditId: null,
-  toolStyles: structuredClone(DEFAULT_TOOL_STYLES),
   selectedIds: [],
   editingId: null,
   interactingId: null,
@@ -145,151 +111,30 @@ export const useBoard = create<BoardState>()((set, get) => ({
   future: [],
   clipboard: [],
   dialog: null,
-  calculator: {
-    open: false,
-    mode: 'simple',
-    x: 80,
-    y: 120,
-  },
-  instruments: {
-    ruler: {
-      active: false,
-      x: 180,
-      y: 220,
-      length: 460,
-      rotation: 0,
-    },
-    protractor: {
-      active: false,
-      x: 340,
-      y: 320,
-      radius: 200,
-      rotation: 0,
-    },
-    compass: {
-      active: false,
-      x: 360,
-      y: 360,
-      radius: 120,
-      angle: 0,
-    },
-  },
 
-  setDiscipline: (discipline) => set({ discipline }),
+  setWorkspace: (workspace) => set({ workspace }),
   setTool: (tool) => {
+    const prev = get().tool;
     get().endEdit();
-    if (get().tool === 'bezier' && tool !== 'bezier') {
-      finishActiveBezier();
-    }
-    if (get().tool === 'circuit' && get().circuitKind === 'wire' && tool !== 'circuit') {
-      finishActiveWire();
-    }
+    if (prev !== tool) getTool(prev)?.handler?.onDeactivate?.();
+    const keepSelection = tool === 'select' || tool === 'text';
     set({
       tool,
-      selectedIds: tool === 'select' || tool === 'lasso' || tool === 'text' ? get().selectedIds : [],
+      selectedIds: keepSelection ? get().selectedIds : [],
       interactingId: null,
       vertexEditId: null,
+      draft: null,
     });
   },
-  setShapeKind: (shapeKind) => set({ shapeKind }),
-  setPolygonSides: (polygonSides) => set({ polygonSides }),
-  setSolidKind: (solidKind) => set({ solidKind }),
-  setCircuitKind: (circuitKind) => {
-    if (get().circuitKind === 'wire' && circuitKind !== 'wire') {
-      finishActiveWire();
-    }
-    set({ circuitKind });
-  },
-  setOpticKind: (opticKind) => set({ opticKind }),
-  setMechanicsKind: (mechanicsKind) => set({ mechanicsKind }),
-  setPlaneKind: (planeKind) => set({ planeKind }),
-  toggleCircuitState: (id: string) => {
-    const s = get();
-    const page = s.doc.pages.find((p) => p.id === s.pageId);
-    if (!page) return;
-    const el = page.elements.find((e) => e.id === id);
-    if (!el || el.type !== 'circuit') return;
-    const cEl = el as CircuitElement;
-    if (cEl.circuitKind === 'switch') {
-      s.updateElements([id], { closed: !cEl.closed } as Partial<CircuitElement>);
-    } else if (cEl.circuitKind === 'bulb') {
-      s.updateElements([id], { lit: !cEl.lit } as Partial<CircuitElement>);
-    }
-  },
-  setVertexEditId: (vertexEditId) => set({ vertexEditId }),
   setToolStyle: (tool, patch) =>
     set((s) => ({ toolStyles: { ...s.toolStyles, [tool]: { ...s.toolStyles[tool], ...patch } } })),
+  setToolProps: (tool, patch) =>
+    set((s) => ({ toolProps: { ...s.toolProps, [tool]: { ...s.toolProps[tool], ...patch } } })),
+  setVertexEditId: (vertexEditId) => set({ vertexEditId }),
   setZoom: (zoom) => set({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) }),
   setDialog: (dialog) => set({ dialog }),
   setGuides: (guides) => set({ guides }),
   setDraft: (draft) => set({ draft }),
-
-  setCalculator: (patch) => set((s) => ({ calculator: { ...s.calculator, ...patch } })),
-  toggleCalculator: () => set((s) => ({ calculator: { ...s.calculator, open: !s.calculator.open } })),
-  updateInstrument: (name, patch) =>
-    set((s) => ({
-      instruments: {
-        ...s.instruments,
-        [name]: { ...s.instruments[name], ...patch },
-      },
-    })),
-  toggleInstrument: (name, center) =>
-    set((s) => {
-      const current = s.instruments[name];
-      const willBeActive = !current.active;
-      let posPatch: Partial<typeof current> = {};
-      if (willBeActive && center) {
-        if (name === 'ruler') {
-          posPatch = {
-            x: Math.round(center.x - (current as RulerState).length / 2),
-            y: Math.round(center.y - 35),
-          };
-        } else if (name === 'protractor') {
-          posPatch = {
-            x: Math.round(center.x - (current as ProtractorState).radius),
-            y: Math.round(center.y - (current as ProtractorState).radius),
-          };
-        } else if (name === 'compass') {
-          posPatch = {
-            x: Math.round(center.x),
-            y: Math.round(center.y),
-          };
-        }
-      }
-      return {
-        instruments: {
-          ...s.instruments,
-          [name]: { ...s.instruments[name], ...posPatch, active: willBeActive },
-        },
-      };
-    }),
-  centerInstrument: (name, center) =>
-    set((s) => {
-      const current = s.instruments[name];
-      let posPatch: Partial<typeof current> = {};
-      if (name === 'ruler') {
-        posPatch = {
-          x: Math.round(center.x - (current as RulerState).length / 2),
-          y: Math.round(center.y - 35),
-        };
-      } else if (name === 'protractor') {
-        posPatch = {
-          x: Math.round(center.x - (current as ProtractorState).radius),
-          y: Math.round(center.y - (current as ProtractorState).radius),
-        };
-      } else if (name === 'compass') {
-        posPatch = {
-          x: Math.round(center.x),
-          y: Math.round(center.y),
-        };
-      }
-      return {
-        instruments: {
-          ...s.instruments,
-          [name]: { ...s.instruments[name], ...posPatch, active: true },
-        },
-      };
-    }),
 
   pushHistory: () =>
     set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), s.doc], future: [] })),
@@ -303,6 +148,7 @@ export const useBoard = create<BoardState>()((set, get) => ({
       past: past.slice(0, -1),
       future: [doc, ...future],
       selectedIds: [],
+      vertexEditId: null,
       pageId: prev.pages.some((p) => p.id === pageId) ? pageId : prev.pages[0].id,
     });
   },
@@ -316,18 +162,28 @@ export const useBoard = create<BoardState>()((set, get) => ({
       past: [...past, doc],
       future: future.slice(1),
       selectedIds: [],
+      vertexEditId: null,
       pageId: next.pages.some((p) => p.id === pageId) ? pageId : next.pages[0].id,
     });
   },
   loadDocument: (doc) => {
     editSession = null;
-    set({ doc, pageId: doc.pages[0].id, past: [], future: [], selectedIds: [], editingId: null, interactingId: null });
+    set({
+      doc,
+      pageId: doc.pages[0].id,
+      past: [],
+      future: [],
+      selectedIds: [],
+      editingId: null,
+      interactingId: null,
+      vertexEditId: null,
+    });
   },
   setTitle: (title) => set((s) => ({ doc: { ...s.doc, title } })),
 
   setPage: (pageId) => {
     get().endEdit();
-    set({ pageId, selectedIds: [], interactingId: null });
+    set({ pageId, selectedIds: [], interactingId: null, vertexEditId: null });
   },
   addPage: (afterId) => {
     const { doc, pageId } = get();
@@ -392,12 +248,12 @@ export const useBoard = create<BoardState>()((set, get) => ({
   },
   updateElements: (ids, patch) => {
     if (!ids.length) return;
-    const set_ = new Set(ids);
+    const target = new Set(ids);
     set((s) => ({
       doc: mapPage(s.doc, s.pageId, (p) => ({
         ...p,
         elements: p.elements.map((el) => {
-          if (!set_.has(el.id)) return el;
+          if (!target.has(el.id)) return el;
           const change = typeof patch === 'function' ? patch(el) : patch;
           return { ...el, ...change } as BoardElement;
         }),
@@ -413,19 +269,21 @@ export const useBoard = create<BoardState>()((set, get) => ({
       selectedIds: s.selectedIds.filter((id) => !del.has(id)),
       editingId: s.editingId && del.has(s.editingId) ? null : s.editingId,
       interactingId: s.interactingId && del.has(s.interactingId) ? null : s.interactingId,
+      vertexEditId: s.vertexEditId && del.has(s.vertexEditId) ? null : s.vertexEditId,
     }));
   },
   setSelection: (selectedIds) =>
     set((s) => ({
       selectedIds,
       interactingId: s.interactingId && selectedIds.includes(s.interactingId) ? s.interactingId : null,
+      vertexEditId: s.vertexEditId && selectedIds.includes(s.vertexEditId) ? s.vertexEditId : null,
     })),
   beginEdit: (id, docBefore) => {
     const prev = get().editingId;
     if (prev && prev !== id) get().endEdit();
     const el = selectPage(get()).elements.find((e) => e.id === id);
-    if (!el || el.type !== 'text') return;
-    editSession = { id, docBefore: docBefore ?? get().doc, original: docBefore ? '' : el.text };
+    if (!el || !getElementDef(el.type)?.editable) return;
+    editSession = { id, docBefore: docBefore ?? get().doc, snapshot: docBefore ? '' : JSON.stringify(el) };
     set({ editingId: id, selectedIds: [id], interactingId: null });
   },
   endEdit: () => {
@@ -435,12 +293,14 @@ export const useBoard = create<BoardState>()((set, get) => ({
     set({ editingId: null });
     if (!session) return;
     const el = selectPage(get()).elements.find((e) => e.id === session.id);
-    if (!el || el.type !== 'text') return;
-    if (!el.text.trim()) {
+    const editable = el && getElementDef(el.type)?.editable;
+    if (!el || !editable) return;
+    const commit = () => set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), session.docBefore], future: [] }));
+    if (editable.isEmpty(el)) {
       get().deleteElements([el.id], { history: false });
-      if (session.original) set((s) => ({ past: [...s.past, session.docBefore], future: [] }));
-    } else if (el.text !== session.original) {
-      set((s) => ({ past: [...s.past.slice(-HISTORY_LIMIT + 1), session.docBefore], future: [] }));
+      if (session.snapshot) commit();
+    } else if (JSON.stringify(el) !== session.snapshot) {
+      commit();
     }
   },
   setInteracting: (interactingId) => set({ interactingId }),
@@ -470,17 +330,23 @@ export const useBoard = create<BoardState>()((set, get) => ({
     }
     set({ doc: mapPage(doc, pageId, (p) => ({ ...p, elements: els })) });
   },
+  toggleLock: () => {
+    const { selectedIds } = get();
+    if (!selectedIds.length) return;
+    const els = selectPage(get()).elements.filter((e) => selectedIds.includes(e.id));
+    const lock = !els.every((e) => e.locked);
+    get().pushHistory();
+    get().updateElements(selectedIds, { locked: lock });
+  },
   duplicateSelection: () => {
-    const { selectedIds, doc, pageId } = get();
-    const page = doc.pages.find((p) => p.id === pageId)!;
-    const els = page.elements.filter((e) => selectedIds.includes(e.id));
+    const { selectedIds } = get();
+    const els = selectPage(get()).elements.filter((e) => selectedIds.includes(e.id));
     if (!els.length) return;
     get().addElements(cloneElements(els, 24), { select: true });
   },
   copySelection: () => {
-    const { selectedIds, doc, pageId } = get();
-    const page = doc.pages.find((p) => p.id === pageId)!;
-    set({ clipboard: structuredClone(page.elements.filter((e) => selectedIds.includes(e.id))) });
+    const { selectedIds } = get();
+    set({ clipboard: structuredClone(selectPage(get()).elements.filter((e) => selectedIds.includes(e.id))) });
   },
   paste: () => {
     const { clipboard } = get();
@@ -488,7 +354,7 @@ export const useBoard = create<BoardState>()((set, get) => ({
     const els = cloneElements(clipboard, 24);
     set({ clipboard: els });
     get().addElements(els, { select: true });
-    set({ tool: 'select' });
+    get().setTool('select');
   },
 }));
 
@@ -497,3 +363,7 @@ export const selectPage = (s: BoardState): Page =>
   s.doc.pages.find((p) => p.id === s.pageId) ?? s.doc.pages[0];
 
 export const getPage = () => selectPage(useBoard.getState());
+
+export function findElement(id: string): BoardElement | undefined {
+  return getPage().elements.find((e) => e.id === id);
+}

@@ -1,18 +1,16 @@
 import { nanoid } from 'nanoid';
-import type {
-  BoardDocument, Page, PageBackground, PatternId, ShapeKind, SolidKind, Style, ToolId,
-} from './types';
+import type { BoardDocument, Page, PageBackground, PatternId, Style } from './types';
 
 export const uid = () => nanoid(10);
 
 export const INK_COLORS = [
-  '#1f2937', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e',
-  '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#92400e',
+  '#1f2937', '#64748b', '#ffffff', '#dc2626', '#ea580c', '#ca8a04',
+  '#16a34a', '#0d9488', '#2563eb', '#4f46e5', '#9333ea', '#db2777',
 ];
 
 export const FILL_COLORS = [
-  'transparent', '#ffffff', '#fecaca', '#fed7aa', '#fef08a', '#bbf7d0',
-  '#99f6e4', '#bfdbfe', '#c7d2fe', '#e9d5ff', '#fbcfe8', '#e5e7eb',
+  'transparent', '#ffffff', '#f1f5f9', '#fee2e2', '#ffedd5', '#fef9c3',
+  '#dcfce7', '#ccfbf1', '#dbeafe', '#e0e7ff', '#f3e8ff', '#fce7f3',
 ];
 
 export const HIGHLIGHT_COLORS = ['#fde047', '#86efac', '#7dd3fc', '#f9a8d4', '#fdba74', '#c4b5fd'];
@@ -56,24 +54,6 @@ export const PAGE_PRESETS: PageSizePreset[] = [
   { id: 'square', label: 'Quadrado', width: 1100, height: 1100, infinite: false },
 ];
 
-export const SHAPE_KINDS: { id: ShapeKind; label: string }[] = [
-  { id: 'rect', label: 'Retângulo' },
-  { id: 'ellipse', label: 'Círculo' },
-  { id: 'triangle', label: 'Triângulo' },
-  { id: 'line', label: 'Linha' },
-  { id: 'arrow', label: 'Seta' },
-  { id: 'double-arrow', label: 'Seta dupla' },
-];
-
-export const SOLID_KINDS: { id: SolidKind; label: string }[] = [
-  { id: 'prism', label: 'Prisma' },
-  { id: 'pyramid', label: 'Pirâmide' },
-  { id: 'frustum', label: 'Tronco de Pirâmide' },
-  { id: 'cylinder', label: 'Cilindro' },
-  { id: 'cone', label: 'Cone' },
-  { id: 'sphere', label: 'Esfera' },
-];
-
 export const BASE_STYLE: Style = {
   stroke: '#1f2937',
   fill: 'transparent',
@@ -82,25 +62,6 @@ export const BASE_STYLE: Style = {
   dash: 'solid',
   fontSize: 24,
   textColor: '#1f2937',
-};
-
-export const DEFAULT_TOOL_STYLES: Record<ToolId, Style> = {
-  select: { ...BASE_STYLE },
-  lasso: { ...BASE_STYLE },
-  hand: { ...BASE_STYLE },
-  pen: { ...BASE_STYLE, strokeWidth: 4 },
-  highlighter: { ...BASE_STYLE, stroke: '#fde047', strokeWidth: 22, opacity: 0.45 },
-  eraser: { ...BASE_STYLE, strokeWidth: 24 },
-  shape: { ...BASE_STYLE, stroke: '#3b82f6', fill: 'transparent', strokeWidth: 4 },
-  bezier: { ...BASE_STYLE, stroke: '#2563eb', fill: 'transparent', strokeWidth: 4 },
-  polygon: { ...BASE_STYLE, stroke: '#10b981', fill: 'transparent', strokeWidth: 4 },
-  solid: { ...BASE_STYLE, stroke: '#2563eb', fill: 'rgba(59, 130, 246, 0.08)', strokeWidth: 3 },
-  text: { ...BASE_STYLE, fontSize: 24, fill: 'transparent', strokeWidth: 0 },
-  circuit: { ...BASE_STYLE, stroke: '#1f2937', fill: 'transparent', strokeWidth: 3 },
-  optic: { ...BASE_STYLE, stroke: '#0284c7', fill: 'rgba(56, 189, 248, 0.1)', strokeWidth: 3 },
-  mechanics: { ...BASE_STYLE, stroke: '#374151', fill: '#f3f4f6', strokeWidth: 3 },
-  atom: { ...BASE_STYLE, stroke: '#0284c7', fill: 'transparent', strokeWidth: 2 },
-  plane: { ...BASE_STYLE, stroke: '#334155', fill: 'transparent', strokeWidth: 2 },
 };
 
 export const DEFAULT_BACKGROUND: PageBackground = { color: '#ffffff', pattern: 'grid', spacing: 32 };

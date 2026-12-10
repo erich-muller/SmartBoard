@@ -1,98 +1,71 @@
-# SmartBoard 🎓
+# SmartBoard
 
-Web application interativa moderna para professores conduzirem aulas, anotações e atividades dinâmicas.
-
----
-
-## 🚀 Funcionalidades Implementadas
-
-### 1. Whiteboard Infinito
-- **Largura fixa e altura dinâmica**: a página cresce automaticamente conforme o professor anota e rola a tela para baixo.
-- **Navegação fluida**: suporte a zoom (20% a 400%), ajuste automático à tela (`Fit`), navegação por pan segurando a barra de `Espaço` ou ferramenta `Mão (M)`. Suporte completo a gestos de pinça (pinch-to-zoom) no touch/iPad/tablet.
-
-### 2. Fundos Customizáveis & Multi-Páginas
-- **Presets de Cor**: Papel Branco, Creme, Azul Claro, Menta, Rosa, Lavanda, Lousa Verde e Lousa Escura, além de seletor nativo para qualquer cor personalizada.
-- **Pautas & Texturas Guia**:
-  - Liso
-  - Pautado (com margem escolar vermelha)
-  - Quadriculado
-  - Milimetrado
-  - Pontos (Dotted)
-  - Círculos
-  - Isométrico (ideal para geometria espacial e física)
-  - Controle deslizante para densidade/espaçamento da grade.
-- **Multi-páginas no mesmo documento**: crie, duplique, reordene, renomeie e exclua páginas. Cada página possui suas próprias dimensões e fundo.
-
-### 3. Kit de Ferramentas
-- **Mover e Selecionar (`V`)**: seleção de elementos, caixa delimitadora com redimensionamento nos 8 cantos/lados, alça de rotação e seleção em lote por retângulo (*marquee*).
-- **Caneta Suave (`P`)**: escrita vetorial suave via algoritmo `perfect-freehand` sensível a pressão (caneta/stylus).
-- **Marca-Texto (`H`)**: traço translúcido para destacar palavras e figuras.
-- **Borracha (`E`)**: apaga traços vetoriais ao passar o cursor sobre eles.
-- **Formas Geométricas (`R`)**:
-  - Retângulo, Círculo/Elipse, Triângulo, Linha, Seta e Seta Dupla.
-  - Tecla `Shift` para manter proporção (círculo perfeito, quadrado, ângulo reto) e `Alt` para desenhar a partir do centro.
-- **Caixa de Texto (`T`)**: suporte completo a Markdown Flavored (GitHub) e fórmulas em TeX/LaTeX.
-- **Mão / Pan (`M` ou Espaço)**: navega pela tela rapidamente.
-
-### 4. Elementos Editáveis & Snaps Inteligentes
-- **Totalmente vetoriais**: todos os elementos podem ser reposicionados, escalados e rotacionados.
-- **Snaps de Ângulo**: rotação automática a cada 15° com indicador visual em tempo real (pressione `Alt` para rotação livre).
-- **Snaps de Encaixe**: guias magnéticas azuis para alinhamento automático de bordas e centros entre elementos.
-- **Barra de Propriedades Contextual**:
-  - Cor do traço e seletor personalizado.
-  - Cor de preenchimento (com suporte a transparente).
-  - Espessura do traço e estilo (contínuo, tracejado, pontilhado).
-  - Opacidade (10% a 100%).
-  - Tamanho da fonte e cor do texto.
-  - Travar elemento (`Lock`), duplicar, excluir e ordenação de camadas (trazer para frente, enviar para trás).
-
-### 5. Suporte a Markdown & TeX
-- Equações matemáticas KaTeX inline (`$E = mc^2$`) e em bloco (`$$\int_0^1 f(x)\,dx$$`).
-- Caixas de aviso estilizadas no estilo GitHub:
-  - `> [!NOTE]`
-  - `> [!TIP]`
-  - `> [!IMPORTANT]`
-  - `> [!WARNING]`
-  - `> [!CAUTION]`
-- Realce de sintaxe em blocos de código (`highlight.js`).
-- Listas, tabelas, negrito, itálico e links.
-
-### 6. Incorporação de Imagens e Páginas Interativas (Iframes)
-- **Imagens**: upload direto do computador, colar URL de imagem ou arrastar e soltar (drag & drop) diretamente sobre o quadro.
-- **Páginas Inteiras / Iframes**:
-  - Anexe ferramentas como **Desmos Calculadora Gráfica**, **GeoGebra**, **PhET Simulações Interativas**, **Wikipédia** ou qualquer website.
-  - **Modo Interagir vs. Modo Mover**: botão de alternância que ativa o escudo de proteção para redimensionar ou destrava o ponteiro para o professor interagir ao vivo com a simulação durante a aula.
-
-### 7. Persistência & Exportação
-- **Auto-salvamento**: armazenamento automático local no navegador via IndexedDB.
-- **Exportação / Importação**: exporte a aula em arquivo `.smartboard.json` para levar para outras salas ou compartilhar com outros professores.
-
----
-
-## 🛠️ Tecnologias Utilizadas
-
-- [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- [Vite](https://vite.dev/)
-- [Zustand](https://github.com/pmndrs/zustand) (Gerenciamento de estado e histórico de Undo/Redo)
-- [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (Traçados suaves de caneta vetorial)
-- [KaTeX](https://katex.org/) + [remark-math](https://github.com/remarkjs/remark-math) + [rehype-katex](https://github.com/remarkjs/rehype-katex)
-- [react-markdown](https://github.com/remarkjs/react-markdown) + [remark-gfm](https://github.com/remarkjs/remark-gfm)
-- [Lucide Icons](https://lucide.dev/)
-- [idb-keyval](https://github.com/jakearchibald/idb-keyval)
-- [@fontsource/nunito](https://fontsource.org/fonts/nunito)
-
----
-
-## 💻 Como Rodar o Projeto
+Quadro digital para professores **criarem** suas aulas. Tudo o que é inserido no quadro é um elemento editável: as opções de uma ferramenta aparecem antes de criar e continuam ajustáveis depois, no mesmo painel de propriedades e, quando faz sentido, por alças no próprio elemento (o volume de líquido numa vidraria, o foco de uma lente, a leitura de um termômetro).
 
 ```bash
-# Instalar dependências (caso necessário)
 npm install
-
-# Iniciar o servidor de desenvolvimento
 npm run dev
-
-# Compilar para produção
-npm run build
 ```
 
+## Áreas e ferramentas
+
+O quadro sempre mostra as ferramentas essenciais. Cada área acrescenta as suas.
+
+| Área | Criação | Apoio |
+| --- | --- | --- |
+| Geral | Caneta, marca-texto, texto (Markdown e LaTeX), formas, polígonos, curvas, imagens, páginas incorporadas | Borracha, seleção, laço |
+| Matemática | Sólidos geométricos, plano cartesiano (xy e xyz) | Régua, transferidor, compasso, calculadora |
+| Física | Componentes de circuito e fios, espelhos e lentes, superfícies, molas e polias | Calculadora |
+| Química | Vidrarias graduadas, modelo atômico, elemento químico, equação química (mhchem) | Tabela periódica, calculadora |
+
+- **Ferramentas de criação** produzem elementos editáveis antes e depois de criados.
+- **Ferramentas de apoio** (réguas, calculadoras, tabelas) não criam elementos.
+
+Clique para inserir com o tamanho padrão ou arraste para definir o tamanho. `Shift` mantém a proporção e `Alt` desenha a partir do centro. Também é possível arrastar uma ferramenta da barra direto para a página. Um duplo clique entra no modo de edição: texto, pontos de um polígono ou curva, ou um interruptor do circuito.
+
+## Atalhos
+
+| Tecla | Ação |
+| --- | --- |
+| `V` `M` `P` `H` `E` `T` `R` | Selecionar, mover tela, caneta, marca-texto, borracha, texto, formas |
+| `L` `N` `B` | Laço, polígono, curva |
+| `Espaço` (segurar) | Mover tela |
+| `Ctrl Z` / `Ctrl Shift Z` | Desfazer / refazer |
+| `Ctrl C` `Ctrl V` `Ctrl D` | Copiar, colar, duplicar |
+| `+` `-` `0` | Zoom e ajustar à tela |
+| `?` | Todos os atalhos |
+
+## Arquitetura
+
+```
+src/
+  core/          registro de plugins e carregamento externo
+  sdk/           API pública para plugins (tipos, helpers de ferramentas, store)
+  store/         documento, histórico, preferências e persistência
+  canvas/        página, renderização de elementos, overlay de seleção
+  interaction/   seleção, transformação e navegação (genéricos)
+  ui/            cabeçalho, barra de ferramentas, inspetor, diálogos, controles
+  plugins/
+    basic/       ferramentas essenciais (obrigatório)
+    math/        sólidos, plano, instrumentos e calculadora
+    physics/     circuitos, óptica e mecânica
+    chemistry/   vidrarias, átomo, elemento, equação e tabela periódica
+  styles/        tokens de design, shell e canvas
+```
+
+O núcleo não conhece nenhum tipo de elemento específico. Cada plugin registra:
+
+- **elementos**: renderização, campos editáveis, alças, edição de vértices e regras de redimensionamento;
+- **ferramentas**: de criação, de desenho ou de apoio, com atalhos e opções;
+- **áreas**: quais ferramentas aparecem em cada disciplina;
+- **painéis**, **comandos**, **snaps** e **tratadores de arrastar e soltar**.
+
+Os plugins nativos usam exatamente a mesma API disponível para a comunidade. Veja [docs/PLUGINS.md](docs/PLUGINS.md) para criar o seu e [examples/plugins/thermometer.js](examples/plugins/thermometer.js) para um exemplo completo, sem etapa de build.
+
+## Persistência
+
+O quadro é salvo automaticamente no navegador (IndexedDB). Pelo menu é possível salvar uma cópia `.smartboard.json` e abri-la em outro computador. Elementos de plugins ausentes são preservados no arquivo e aparecem como um marcador até que o plugin seja instalado.
+
+## Tecnologias
+
+React 19, TypeScript, Vite, Zustand, perfect-freehand, KaTeX (com mhchem), react-markdown e Lucide.
