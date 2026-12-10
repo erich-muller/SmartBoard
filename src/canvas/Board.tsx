@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useBoard, selectPage, getPage } from '../store/board';
-import { ElementView } from '../elements/ElementView';
+import { aabb } from '../model/geometry';
+import type { Point } from '../model/types';
+import type { ToolContext, ToolHandler } from '../sdk/types';
+import { getElementDef, getTool, listDropHandlers, listPanels, useRegistry } from '../core/registry';
+import { insertElement } from '../sdk/api';
+import { selectHandler } from '../interaction/select';
+import { handHandler } from '../interaction/hand';
+import { ElementView } from './ElementView';
 import { PageBackground } from './PageBackground';
 import { DraftLayer, SelectionOverlay } from './Overlay';
-import { GeometricInstruments } from './GeometricInstruments';
-import { TOOLS, handTool } from '../tools';
-import type { ToolContext, ToolHandler } from '../tools/types';
-import { finishActiveBezier } from '../tools/bezier';
-import { finishActiveWire } from '../tools/physics';
-import { aabb } from '../model/geometry';
-import type { CircuitElement, MechanicsElement, OpticElement, PlaneElement, Point } from '../model/types';
-import { uid } from '../model/defaults';
-import { defaultCircuitProps, defaultOpticProps, defaultMechanicsProps } from '../tools/physics';
-import { boardApi, insertEmbed, insertImageFile, insertImageSrc, IMAGE_URL_RE } from './insert';
+import { viewport } from './viewport';
 
 const PAD = 64;
 const GROW_STEP = 1200;
+export const TOOL_DRAG_MIME = 'application/x-smartboard-tool';
+
+function handlerFor(toolId: string): ToolHandler {
+  if (toolId === 'select') return selectHandler;
+  if (toolId === 'hand') return handHandler;
+  return getTool(toolId)?.handler ?? selectHandler;
+}
 
 export function Board() {
+  useRegistry();
   const page = useBoard(selectPage);
   const zoom = useBoard((s) => s.zoom);
   const tool = useBoard((s) => s.tool);
@@ -51,7 +57,7 @@ export function Board() {
     [],
   );
 
-  /* ------------------------------ Viewport size ----------------------------- */
+  /* ------------------------------------------ Viewport ------------------------------------------ */
   useLayoutEffect(() => {
     const el = scrollerRef.current!;
     const ro = new ResizeObserver(() => setView({ w: el.clientWidth, h: el.clientHeight }));
@@ -60,7 +66,6 @@ export function Board() {
     return () => ro.disconnect();
   }, []);
 
-  /* --------------------------------- Zoom ----------------------------------- */
   const applyAnchor = useCallback(() => {
     const a = anchorRef.current;
     const sc = scrollerRef.current;
@@ -100,30 +105,25 @@ export function Board() {
   }, []);
 
   useEffect(() => {
-    boardApi.viewportCenter = () => {
+    viewport.center = () => {
       const c = viewportCenterClient();
       return ctx.toPage({ clientX: c.x, clientY: c.y });
     };
-    boardApi.zoomBy = (f) => {
-      const c = viewportCenterClient();
-      zoomAt(useBoard.getState().zoom * f, c);
-    };
-    boardApi.zoomTo = (z) => zoomAt(z, viewportCenterClient());
-    boardApi.fit = fit;
+    viewport.zoomBy = (f) => zoomAt(useBoard.getState().zoom * f, viewportCenterClient());
+    viewport.zoomTo = (z) => zoomAt(z, viewportCenterClient());
+    viewport.fit = fit;
   }, [ctx, zoomAt, fit, viewportCenterClient]);
 
-  // Fit wide pages on first load.
   useEffect(() => {
     const sc = scrollerRef.current!;
     if (getPage().width + PAD * 2 > sc.clientWidth) fit();
   }, [fit]);
 
-  // New page => back to top.
   useEffect(() => {
     scrollerRef.current?.scrollTo({ top: 0, left: 0 });
   }, [page.id]);
 
-  /* ---------------------------- Infinite height ----------------------------- */
+  /* -------------------------------------- Infinite height --------------------------------------- */
   const grow = useCallback(() => {
     const p = getPage();
     if (p.infinite) useBoard.getState().updatePage(p.id, { height: p.height + GROW_STEP });
@@ -149,8 +149,7 @@ export function Board() {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const z = useBoard.getState().zoom;
-        zoomAt(z * Math.exp(-e.deltaY * 0.0022), { x: e.clientX, y: e.clientY });
+        zoomAt(useBoard.getState().zoom * Math.exp(-e.deltaY * 0.0022), { x: e.clientX, y: e.clientY });
         return;
       }
       if (e.deltaY > 0 && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) grow();
@@ -159,7 +158,7 @@ export function Board() {
     return () => sc.removeEventListener('wheel', onWheel);
   }, [zoomAt, grow]);
 
-  /* ------------------------------ Space to pan ------------------------------ */
+  /* ---------------------------------------- Space to pan ---------------------------------------- */
   useEffect(() => {
     const isTyping = (t: EventTarget | null) =>
       t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -184,12 +183,13 @@ export function Board() {
     };
   }, []);
 
-  /* ----------------------------- Pointer routing ---------------------------- */
+  /* --------------------------------------- Pointer routing -------------------------------------- */
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = useBoard.getState();
     const target = e.target as HTMLElement;
     if (e.button === 2) return;
     if (s.editingId && target.closest(`[data-element-id="${s.editingId}"]`)) return;
+    if (target.closest('.vertex-edit-layer')) return;
     if (s.interactingId && !target.closest(`[data-element-id="${s.interactingId}"]`)) s.setInteracting(null);
 
     if (e.pointerType === 'touch') {
@@ -213,29 +213,12 @@ export function Board() {
       if (touches.current.size > 2 || blockTouch.current) return;
     }
 
-    let handler = TOOLS[s.tool];
-    // If tool is 'text'
-    if (s.tool === 'text') {
-      const handle = target.closest('[data-handle]');
-      if (handle) {
-        handler = TOOLS.select;
-      } else {
-        const textEl = target.closest<HTMLElement>('.el-text, [data-element-id]');
-        const id = textEl?.dataset.elementId;
-        const found = id ? selectPage(s).elements.find((x) => x.id === id) : null;
-        if (found && found.type === 'text') {
-          s.setSelection([found.id]);
-          s.beginEdit(found.id);
-          return;
-        }
-        // If clicking on another element's body, delegate to select
-        if (target.closest('[data-element-id]')) {
-          handler = TOOLS.select;
-        }
-      }
-    }
+    if (s.vertexEditId) s.setVertexEditId(null);
 
-    if (e.button === 1 || spaceHeld.current) handler = handTool;
+    let handler = handlerFor(s.tool);
+    // Selection handles always belong to the selection tool.
+    if (target.closest('[data-handle]')) handler = selectHandler;
+    if (e.button === 1 || spaceHeld.current) handler = handHandler;
     if (e.button === 1) e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     gesture.current = { handler, pointerId: e.pointerId };
@@ -255,6 +238,7 @@ export function Board() {
     }
     const gst = gesture.current;
     if (gst && gst.pointerId === e.pointerId) gst.handler.onMove(ctx, e.nativeEvent);
+    else if (!gst && e.pointerType !== 'touch') handlerFor(useBoard.getState().tool).onHover?.(ctx, e.nativeEvent);
   };
 
   const endPointer = (e: React.PointerEvent<HTMLDivElement>, cancel: boolean) => {
@@ -274,193 +258,43 @@ export function Board() {
   const onDoubleClick = (e: React.MouseEvent) => {
     const s = useBoard.getState();
     const target = e.target as HTMLElement;
-    if (target.closest('[data-handle]')) return;
-
-    if (s.tool === 'bezier') {
-      finishActiveBezier();
-      return;
-    }
-    if (s.tool === 'circuit' && s.circuitKind === 'wire') {
-      finishActiveWire();
-      return;
-    }
+    if (target.closest('[data-handle], .vertex-edit-layer')) return;
+    if (handlerFor(s.tool).onDoubleClick?.(ctx, e.nativeEvent)) return;
 
     let id = target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId;
     if (!id && s.selectedIds.length === 1) {
-      const selEl = selectPage(s).elements.find((x) => x.id === s.selectedIds[0]);
-      if (selEl) {
-        const p = ctx.toPage(e);
-        if (p.x >= selEl.x && p.x <= selEl.x + selEl.w && p.y >= selEl.y && p.y <= selEl.y + selEl.h) {
-          id = selEl.id;
-        }
-      }
+      const sel = selectPage(s).elements.find((x) => x.id === s.selectedIds[0]);
+      const p = ctx.toPage(e);
+      if (sel && p.x >= sel.x && p.x <= sel.x + sel.w && p.y >= sel.y && p.y <= sel.y + sel.h) id = sel.id;
     }
-
     const el = id ? selectPage(s).elements.find((x) => x.id === id) : undefined;
-    if (el?.type === 'text') {
-      s.setSelection([el.id]);
-      s.beginEdit(el.id);
-    } else if (
-      el?.type === 'polygon' ||
-      el?.type === 'bezier' ||
-      (el?.type === 'circuit' && el.circuitKind === 'wire' && el.nodes)
-    ) {
-      s.setVertexEditId(el.id);
-      s.setSelection([el.id]);
-    } else if (el?.type === 'embed') {
-      s.setSelection([el.id]);
-      s.setInteracting(el.id);
-    } else if (el?.type === 'circuit') {
-      s.setSelection([el.id]);
-      s.toggleCircuitState(el.id);
-    }
+    if (!el || el.locked) return;
+    const def = getElementDef(el.type);
+    s.setSelection([el.id]);
+    if (def?.onDoubleClick) def.onDoubleClick(el);
+    else if (def?.editable) s.beginEdit(el.id);
+    else if (def?.vertices) s.setVertexEditId(el.id);
+    else if (def?.interactive) s.setInteracting(el.id);
   };
 
-  /* ------------------------------ Drag and drop ----------------------------- */
+  /* ---------------------------------------- Drag and drop --------------------------------------- */
   const onDragOver = (e: React.DragEvent) => {
-    if (
-      [...e.dataTransfer.types].some(
-        (t) =>
-          t === 'Files' ||
-          t === 'text/uri-list' ||
-          t === 'text/plain' ||
-          t === 'application/smartboard-physics' ||
-          t === 'application/smartboard-plane'
-      )
-    ) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
   };
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const at = ctx.toPage(e);
-
-    // 1. Check plane drag
-    const planeData = e.dataTransfer.getData('application/smartboard-plane');
-    if (planeData) {
-      try {
-        const item = JSON.parse(planeData);
-        const s = useBoard.getState();
-        const defaultSize = item.kind === 'xyz' ? 340 : 320;
-        const el: PlaneElement = {
-          id: uid(),
-          type: 'plane',
-          planeKind: item.kind,
-          x: Math.round(at.x - defaultSize / 2),
-          y: Math.round(at.y - defaultSize / 2),
-          w: defaultSize,
-          h: defaultSize,
-          rotation: 0,
-          style: { ...s.toolStyles.plane },
-          gridStep: item.kind === 'xyz' ? 45 : 40,
-          showNumbers: true,
-          showGrid: true,
-          fontSize: 12,
-          pitch: 25,
-          yaw: 35,
-        };
-        s.addElements([el], { select: true });
-        s.setSelection([el.id]);
-        return;
-      } catch (err) {
-        console.error('Failed to parse plane drag data', err);
-      }
-    }
-
-    // 2. Check physics component drag
-    const physData = e.dataTransfer.getData('application/smartboard-physics');
-    if (physData) {
-      try {
-        const item = JSON.parse(physData);
-        const s = useBoard.getState();
-        if (item.category === 'circuit') {
-          const defaults = defaultCircuitProps(item.kind);
-          const dw = defaults.w || 120;
-          const dh = defaults.h || 50;
-          const el: CircuitElement = {
-            id: uid(),
-            type: 'circuit',
-            circuitKind: item.kind,
-            x: Math.round(at.x - dw / 2),
-            y: Math.round(at.y - dh / 2),
-            w: dw,
-            h: dh,
-            rotation: 0,
-            style: { ...s.toolStyles.circuit },
-            value: defaults.value || '',
-            closed: defaults.closed ?? false,
-            lit: defaults.lit ?? false,
-            showLabel: true,
-          };
-          s.addElements([el], { select: true });
-          s.setSelection([el.id]);
-          return;
-        } else if (item.category === 'optic') {
-          const defaults = defaultOpticProps(item.kind);
-          const dw = defaults.w || 260;
-          const dh = defaults.h || 180;
-          const el: OpticElement = {
-            id: uid(),
-            type: 'optic',
-            opticKind: item.kind,
-            x: Math.round(at.x - dw / 2),
-            y: Math.round(at.y - dh / 2),
-            w: dw,
-            h: dh,
-            rotation: 0,
-            style: { ...s.toolStyles.optic },
-            focalLength: defaults.focalLength || 75,
-            showAxis: true,
-            showPoints: true,
-          };
-          s.addElements([el], { select: true });
-          s.setSelection([el.id]);
-          return;
-        } else if (item.category === 'mechanics') {
-          const defaults = defaultMechanicsProps(item.kind);
-          const dw = defaults.w || 200;
-          const dh = defaults.h || 120;
-          const el: MechanicsElement = {
-            id: uid(),
-            type: 'mechanics',
-            mechanicsKind: item.kind,
-            x: Math.round(at.x - dw / 2),
-            y: Math.round(at.y - dh / 2),
-            w: dw,
-            h: dh,
-            rotation: 0,
-            style: { ...s.toolStyles.mechanics },
-            hatchSide: defaults.hatchSide || 'bottom',
-            hatchSpacing: defaults.hatchSpacing || 12,
-            pulleyRadius: defaults.pulleyRadius || 28,
-            cordLeftY: dh - 8,
-            cordRightY: dh - 8,
-            coils: defaults.coils || 8,
-            deltaX: 0,
-          };
-          s.addElements([el], { select: true });
-          s.setSelection([el.id]);
-          return;
-        }
-      } catch (err) {
-        console.error('Failed to parse physics drag data', err);
-      }
-    }
-
-    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
-    if (files.length) {
-      files.forEach((f, i) => insertImageFile(f, { x: at.x + i * 30, y: at.y + i * 30 }));
+    const toolId = e.dataTransfer.getData(TOOL_DRAG_MIME);
+    if (toolId) {
+      const el = getTool(toolId)?.createAt?.(at);
+      if (el) insertElement(el);
       return;
     }
-    const url = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')).trim();
-    if (/^https?:\/\//i.test(url)) {
-      if (IMAGE_URL_RE.test(url)) insertImageSrc(url, at);
-      else insertEmbed(url, at);
-    }
+    for (const handle of listDropHandlers()) if (handle(e.dataTransfer, at)) return;
   };
 
-  /* --------------------------------- Render --------------------------------- */
+  /* -------------------------------------------- Render ------------------------------------------ */
   const pw = page.width * zoom;
   const ph = page.height * zoom;
   const stageW = Math.max(view.w, pw + PAD * 2);
@@ -475,11 +309,14 @@ export function Board() {
     '--z': zoom,
   } as CSSProperties;
 
+  const activeTool = spaceMode ? 'hand' : tool;
+  const cursor = getTool(activeTool)?.cursor;
+
   return (
     <div className="board-scroller" ref={scrollerRef} onScroll={onScroll}>
       <div
-        className={`board-stage tool-${spaceMode ? 'hand' : tool}`}
-        style={{ width: stageW, height: stageH }}
+        className={`board-stage tool-${activeTool.replace(/[^a-z0-9-]/gi, '-')}`}
+        style={{ width: stageW, height: stageH, cursor }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(e) => endPointer(e, false)}
@@ -495,15 +332,12 @@ export function Board() {
             <div className="page-clip">
               <PageBackground bg={page.background} width={page.width} height={page.height} />
               {page.elements.map((el) => (
-                <ElementView
-                  key={el.id}
-                  el={el}
-                  editing={el.id === editingId}
-                  interacting={el.id === interactingId}
-                />
+                <ElementView key={el.id} el={el} editing={el.id === editingId} interacting={el.id === interactingId} />
               ))}
             </div>
-            <GeometricInstruments />
+            {listPanels('page').map(({ id, component: Panel }) => (
+              <Panel key={id} />
+            ))}
             <DraftLayer />
             <SelectionOverlay />
           </div>
@@ -512,4 +346,3 @@ export function Board() {
     </div>
   );
 }
-

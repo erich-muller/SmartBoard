@@ -1,0 +1,449 @@
+/* Math plugin: calculator and geometric instruments. */
+
+/* Calculator */
+
+.calc-floating-widget {
+  position: absolute;
+  z-index: 100;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
+  padding: 12px;
+  width: 290px;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calc-floating-widget.is-scientific {
+  width: 440px;
+}
+
+.calc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: grab;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.calc-header:active {
+  cursor: grabbing;
+}
+
+.calc-title-area {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.calc-mode-switcher {
+  display: flex;
+  background: #f1f5f9;
+  border-radius: var(--radius-full);
+  padding: 2px;
+  gap: 2px;
+}
+
+.calc-mode-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.calc-mode-btn.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.calc-close-btn {
+  border: none;
+  background: transparent;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.calc-close-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.calc-screen {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  color: var(--text);
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calc-expr-line {
+  font-size: 0.82rem;
+  color: var(--text-2);
+  min-height: 1.1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-result-line {
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.3em;
+  overflow-x: auto;
+}
+
+.calc-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.calc-board-insert-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.calc-board-insert-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.calc-angle-btn {
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 3px 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.calc-keypad {
+  display: flex;
+  gap: 8px;
+}
+
+.calc-sci-col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  width: 140px;
+}
+
+.calc-main-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  flex: 1;
+}
+
+.calc-key {
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #f8fafc;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.calc-key:hover {
+  background: #e2e8f0;
+}
+
+.calc-key:active {
+  transform: scale(0.96);
+}
+
+.calc-key.fn {
+  font-size: 0.75rem;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.calc-key.op {
+  background: var(--gray-100);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.calc-key.action {
+  background: var(--gray-100);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.calc-key.equals {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.calc-key.equals:hover {
+  background: var(--primary-hover);
+}
+
+/* -------------------------- Geometric Instruments -------------------------- */
+/* Instruments live inside the zoomed page; handles and bars are divided by --z
+   so they keep the same on-screen size as the board's element handles. */
+
+.geometric-instruments-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  pointer-events: none;
+  font-family: var(--font-ui);
+}
+
+.inst-frame {
+  position: absolute;
+  pointer-events: none;
+}
+
+.inst-body {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  cursor: move;
+}
+
+.inst-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.inst-overlay.is-full {
+  width: 100%;
+  height: 100%;
+}
+
+.inst-surface {
+  fill: rgba(255, 255, 255, 0.78);
+  stroke: var(--gray-400);
+  stroke-width: calc(1px / var(--z, 1));
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.12));
+}
+
+.inst-ticks {
+  fill: none;
+  stroke: var(--gray-700);
+  stroke-width: 1;
+}
+
+.inst-numbers {
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--gray-700);
+  user-select: none;
+}
+
+.inst-numbers.is-inner {
+  font-size: 8.5px;
+  font-weight: 500;
+  fill: var(--gray-400);
+}
+
+.inst-caption {
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--gray-400);
+  user-select: none;
+}
+
+.inst-mark {
+  fill: none;
+  stroke: var(--gray-700);
+  stroke-width: 1;
+}
+
+.inst-arm {
+  stroke: var(--accent);
+  stroke-width: calc(1.5px / var(--z, 1));
+}
+
+.inst-tag {
+  position: absolute;
+  padding: calc(2px / var(--z, 1)) calc(6px / var(--z, 1));
+  font: 600 calc(11px / var(--z, 1)) / 1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--gray-900);
+  border-radius: calc(4px / var(--z, 1));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Handles: same look as element handles. */
+.inst-dot {
+  --s: calc(12px / var(--z, 1));
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  background: var(--accent);
+  border: calc(1.5px / var(--z, 1)) solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(1px / var(--z, 1)) var(--accent), 0 1px 3px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.inst-dot::after {
+  content: '';
+  position: absolute;
+  inset: calc(-7px / var(--z, 1));
+}
+
+.inst-dot.is-ring {
+  background: #fff;
+  border: calc(1.5px / var(--z, 1)) solid var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.inst-dot.is-square {
+  border-radius: calc(2px / var(--z, 1));
+}
+
+.inst-dot.is-diamond {
+  border-radius: calc(2px / var(--z, 1));
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.inst-stem {
+  position: absolute;
+  height: calc(1px / var(--z, 1));
+  background: var(--accent);
+  transform: translateY(-50%);
+}
+
+.inst-stem.is-up {
+  width: calc(1px / var(--z, 1));
+  height: auto;
+  transform: translate(-50%, -100%);
+}
+
+/* Small floating action bar (close, draw circle). */
+.inst-bar {
+  position: absolute;
+  display: flex;
+  gap: calc(2px / var(--z, 1));
+  padding: calc(2px / var(--z, 1));
+  background: var(--surface);
+  border: calc(1px / var(--z, 1)) solid var(--border);
+  border-radius: calc(8px / var(--z, 1));
+  box-shadow: var(--shadow-2);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.inst-bar-btn {
+  display: grid;
+  place-items: center;
+  width: calc(24px / var(--z, 1));
+  height: calc(24px / var(--z, 1));
+  padding: 0;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: calc(6px / var(--z, 1));
+  cursor: pointer;
+}
+
+.inst-bar-btn svg {
+  width: calc(13px / var(--z, 1));
+  height: calc(13px / var(--z, 1));
+}
+
+.inst-bar-btn:hover {
+  color: var(--text);
+  background: var(--surface-2, var(--gray-100));
+}
+
+/* Compass */
+.inst-guide {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: calc(1px / var(--z, 1));
+  stroke-dasharray: calc(4px / var(--z, 1)) calc(4px / var(--z, 1));
+  opacity: 0.45;
+}
+
+.inst-radius {
+  stroke: var(--gray-400);
+  stroke-width: calc(1px / var(--z, 1));
+  stroke-dasharray: calc(3px / var(--z, 1)) calc(3px / var(--z, 1));
+}
+
+.inst-leg {
+  fill: none;
+  stroke: var(--gray-500);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.inst-leg-bar {
+  stroke: var(--gray-400);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.inst-leg-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: move;
+}
+
+.inst-needle {
+  fill: var(--gray-900);
+}
